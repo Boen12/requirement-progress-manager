@@ -1,0 +1,26 @@
+# 运行期隐私配置（含密钥/内部信息，切勿提交）
+dingtalk_config.json
+ai_config.json
+
+# 真实数据 / 导入数据（仅保留 examples/ 下的虚构样例）
+需求导入数据.json
+
+# 数据库与日志
+*.db
+*.db-journal
+*.log
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 内部工作记录与历史备份（不属于开源项目）
+.workbuddy/
+备份_*/
+rpm-opensource/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

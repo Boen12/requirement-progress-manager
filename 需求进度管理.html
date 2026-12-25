@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>需求进度管理</title>
+<style>
+  :root{
+    --bg:#17181c; --bg2:#1e2026; --panel:#23252d; --panel2:#2a2d36;
+    --border:#33363f; --text:#e8e9ec; --text2:#9aa0ab; --text3:#6b7078;
+    --accent:#4f8cff; --accent-dim:rgba(79,140,255,.15);
+    --green:#3fb96f; --orange:#e8933a; --blue:#4f8cff; --gray:#7a7f88;
+    --red:#e5534b; --purple:#a371f7; --yellow:#d4a72c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font:14px/1.6 "Microsoft YaHei","PingFang SC",sans-serif;padding:20px 24px 60px}
+  button{cursor:pointer;font-family:inherit}
+  input,select,textarea{background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  .btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:7px 14px;font-size:13px;transition:.15s}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn-primary:hover{background:#3d7bef;color:#fff}
+  .btn-danger:hover{border-color:var(--red);color:var(--red)}
+  .btn-sm{padding:3px 10px;font-size:12px}
+  .btn.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+  .archived-row{opacity:.52}
+  .archived-row:hover{opacity:.85}
+  .tag-archive{background:rgba(122,127,136,.18);color:var(--text3)}
+  .chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text2);cursor:pointer;user-select:none}
+  .chk input{accent-color:var(--accent);cursor:pointer}
+
+  /* header */
+  .header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .header h1{font-size:20px;font-weight:600}
+  .header .spacer{flex:1}
+  .tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;margin-bottom:18px;width:fit-content}
+  .tab{background:transparent;border:none;color:var(--text2);padding:7px 18px;border-radius:6px;font-size:13px}
+  .tab.active{background:var(--accent-dim);color:var(--accent)}
+  .page{display:none}
+  .page.active{display:block}
+
+  /* overview cards */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+  .card .num{font-size:26px;font-weight:700;margin-top:2px}
+  .card .lbl{font-size:12px;color:var(--text2)}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+  .panel h3{font-size:14px;margin-bottom:12px;color:var(--text)}
+  .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .bar-row .name{width:76px;font-size:12px;color:var(--text2);text-align:right;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-row .track{flex:1;height:16px;background:var(--bg2);border-radius:4px;overflow:hidden}
+  .bar-row .fill{height:100%;border-radius:4px;min-width:2px}
+  .bar-row .cnt{width:34px;font-size:12px;color:var(--text2)}
+
+  /* table */
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  /* 多选筛选下拉 */
+  .ms-filter{position:relative;display:inline-block}
+  .ms-btn{min-width:112px;text-align:left}
+  .ms-panel{display:none;position:absolute;z-index:60;top:calc(100% + 5px);left:0;min-width:190px;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.4)}
+  .ms-panel.show{display:block}
+  .ms-actions{display:flex;gap:6px;padding:0 4px 7px;margin-bottom:5px;border-bottom:1px solid var(--border)}
+  .ms-panel label{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:5px;cursor:pointer;font-size:13px;color:var(--text);white-space:nowrap}
+  .ms-panel label:hover{background:var(--bg2)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{color:var(--text2);font-weight:500;font-size:12px;position:sticky;top:0;background:var(--panel)}
+  tbody tr:hover{background:var(--bg2)}
+  .table-wrap{overflow:auto;max-height:calc(100vh - 260px);border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+  /* 需求列表：固定列宽，所有列一屏展示，不横向滚动 */
+  #page-list .table-wrap{overflow-x:hidden;overflow-y:auto}
+  #page-list table{table-layout:fixed;font-size:12px}
+  #page-list th,#page-list td{white-space:normal;word-break:break-word;padding:7px 5px;vertical-align:top}
+  #page-list td:last-child .btn{padding:2px 5px;font-size:11px;margin:0 2px 2px 0}
+  .tag{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px}
+  .tag-gray{background:rgba(122,127,136,.18);color:var(--gray)}
+  .tag-blue{background:rgba(79,140,255,.18);color:var(--blue)}
+  .tag-orange{background:rgba(232,147,58,.18);color:var(--orange)}
+  .tag-green{background:rgba(63,185,111,.18);color:var(--green)}
+  .tag-red{background:rgba(229,83,75,.18);color:var(--red)}
+  .tag-purple{background:rgba(163,113,247,.18);color:var(--purple)}
+  .tag-yellow{background:rgba(212,167,44,.18);color:var(--yellow)}
+  .overdue{color:var(--red);font-weight:600}
+  .ops button{margin-right:6px}
+
+  /* gantt */
+  .gantt-ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .gantt-wrap{overflow:auto;max-height:calc(100vh - 250px);border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+  .gantt{position:relative}
+  .gantt-head,.gantt-row{display:flex}
+  .gantt-names{width:150px;flex-shrink:0;position:sticky;left:0;background:var(--panel);z-index:3;border-right:1px solid var(--border)}
+  .mood-emoji{font-size:15px;margin-left:6px;cursor:help;line-height:1}
+  .gantt-head .gantt-names{padding:8px 12px;font-size:12px;color:var(--text2);font-weight:600}
+  .gantt-row .gantt-names{padding:0 12px;height:44px;display:flex;align-items:center;font-size:13px;border-top:1px solid var(--border)}
+  .gantt-cells{position:relative;flex:1}
+  .gantt-head{position:sticky;top:0;z-index:4;background:var(--panel)}
+  .gantt-head .gantt-cells{height:50px}
+  .week-cell{position:absolute;top:0;height:26px;border-left:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--panel2);font-size:11px;font-weight:600;color:var(--text2);padding:0 6px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+  .day-cell{position:absolute;top:26px;height:24px;border-left:1px solid rgba(51,54,63,.35);font-size:10px;color:var(--text2);display:flex;align-items:center;justify-content:center}
+  .day-cell.wknd{color:var(--text3);background:rgba(232,147,58,.07)}
+  .day-cell.today{color:var(--red);font-weight:700;background:rgba(229,83,75,.14)}
+  .wknd-col{position:absolute;top:0;bottom:0;background:rgba(232,147,58,.05);pointer-events:none}
+  .gantt-bar-zone{position:relative;height:44px;border-top:1px solid var(--border)}
+  .dep-links{position:absolute;top:0;pointer-events:none;z-index:2;overflow:visible}
+  .dep-path{fill:none;stroke:var(--yellow);stroke-width:1.6;opacity:.85;marker-end:url(#depArr)}
+  .g-bar{position:absolute;top:9px;height:26px;border-radius:5px;font-size:11px;color:#fff;display:flex;align-items:center;padding:0 8px;overflow:hidden;white-space:nowrap;cursor:grab;min-width:4px;user-select:none}
+  .g-bar.g-drag{cursor:grabbing;z-index:5;opacity:.85}
+  .g-handle{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:2}
+  .g-handle.l{left:0;border-radius:5px 0 0 5px}
+  .g-handle.r{right:0;border-radius:0 5px 5px 0}
+  .g-handle:hover{background:rgba(255,255,255,.35)}
+  .g-drag-tip{position:fixed;z-index:99;background:var(--panel2);border:1px solid var(--accent);color:var(--text);padding:4px 10px;border-radius:6px;font-size:12px;pointer-events:none;display:none;white-space:nowrap}
+  .g-bar.g-blue{background:var(--blue)} .g-bar.g-orange{background:var(--orange)}
+  .g-bar.g-green{background:var(--green)} .g-bar.g-gray{background:var(--gray)}
+  .g-bar.g-red{background:var(--red)}
+  .g-bar.g-yellow{background:var(--yellow)} .g-bar.g-purple{background:var(--purple)}
+  .g-bar.g-conflict{outline:2px dashed var(--red);outline-offset:1px}
+  .today-line{position:absolute;top:0;bottom:0;width:2px;background:var(--red);z-index:2;pointer-events:none}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--text2);margin-top:10px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+
+  /* member stats */
+  .member-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+  .m-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+  .m-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;color:#fff;flex-shrink:0}
+  .m-name{font-weight:600;font-size:15px}
+  .m-sub{font-size:12px;color:var(--text2)}
+  .m-stats{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .m-chip{font-size:11px;padding:2px 8px;border-radius:8px;background:var(--bg2);color:var(--text2)}
+  .m-chip b{color:var(--text);margin-left:3px}
+  .load-lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:4px}
+  .load-track{height:10px;background:var(--bg2);border-radius:5px;overflow:hidden}
+  .load-fill{height:100%;border-radius:5px;transition:width .3s}
+
+  /* modal */
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal-mask.show{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:520px;max-width:94vw;max-height:88vh;overflow:auto;padding:20px 24px}
+  .modal h2{font-size:16px;margin-bottom:16px}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .form-grid .full{grid-column:1/-1}
+  .form-item label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px}
+  .form-item input,.form-item select,.form-item textarea{width:100%}
+  .modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .member-list-item{display:flex;align-items:center;justify-content:space-between;padding:8px 4px;border-bottom:1px solid var(--border)}
+  .empty{color:var(--text3);text-align:center;padding:40px 0;font-size:13px}
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);color:var(--text);padding:9px 20px;border-radius:8px;font-size:13px;display:none;z-index:99}
+  .ot-chip{padding:3px 10px;border-radius:12px;background:var(--bg2);border:1px solid var(--border);font-size:12px;cursor:pointer;user-select:none}
+  .ot-chip:hover{border-color:var(--accent)}
+  .ot-chip.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📋 需求进度管理</h1>
+  <span style="color:var(--text3);font-size:12px" id="saveHint"></span>
+  <div class="spacer"></div>
+  <button class="btn" onclick="openMemberModal()">👤 成员管理</button>
+  <button class="btn" onclick="document.getElementById('importFile').click()">📥 导入</button>
+  <button class="btn" onclick="exportData()">📤 导出</button>
+  <button class="btn" onclick="openAiModal()">✨ AI 建任务</button>
+  <button class="btn" onclick="openReportModal()" title="按时间范围输出 Markdown 周报：负责人 + 需求号 + 任务名 + 状态">📝 周报</button>
+  <button class="btn" onclick="openDingModal()" title="钉钉机器人 Webhook 与每周定时推送设置">🤖 钉钉设置</button>
+  <button class="btn" onclick="openSettingsModal()" title="归档设置：手动/自动归档规则">⚙ 归档设置</button>
+  <button class="btn btn-primary" onclick="openReqModal()">＋ 新增需求</button>
+  <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-page="overview" onclick="switchTab(this)">总览</button>
+  <button class="tab" data-page="list" onclick="switchTab(this)">需求列表</button>
+  <button class="tab" data-page="gantt" onclick="switchTab(this)">成员甘特图</button>
+  <button class="tab" data-page="members" onclick="switchTab(this)">成员统计</button>
+</div>
+
+<!-- ========== 总览 ========== -->
+<div class="page active" id="page-overview">
+  <div class="toolbar"><label class="chk"><input type="checkbox" id="incArchivedStats" onchange="toggleArchivedStats(this)"> 统计包含已归档需求（月度 / 年度总结时勾选）</label></div>
+  <div class="cards" id="statCards"></div>
+  <div class="charts">
+    <div class="panel"><h3>需求状态分布</h3><div id="chartStatus"></div></div>
+    <div class="panel"><h3>需求优先级分布</h3><div id="chartPriority"></div></div>
+    <div class="panel"><h3>成员需求分布</h3><div id="chartOwner"></div></div>
+  </div>
+</div>
+
+<!-- ========== 需求列表 ========== -->
+<div class="page" id="page-list">
+  <div class="toolbar">
+    <input type="text" id="filterKw" placeholder="🔍 搜索需求号 / 需求名 / 备注" style="width:230px" oninput="renderList()">
+    <div class="ms-filter">
+      <button type="button" class="btn btn-sm ms-btn" id="msStatusBtn" onclick="toggleMsPanel('status')">全部状态 ▾</button>
+      <div class="ms-panel" id="msStatusPanel">
+        <div class="ms-actions">
+          <button type="button" class="btn btn-sm" onclick="msSelectAll('status',true)">全选</button>
+          <button type="button" class="btn btn-sm" onclick="msSelectAll('status',false)">清空</button>
+        </div>
+        <div id="msStatusOpts"></div>
+      </div>
+    </div>
+    <div class="ms-filter">
+      <button type="button" class="btn btn-sm ms-btn" id="msOwnerBtn" onclick="toggleMsPanel('owner')">全部负责人 ▾</button>
+      <div class="ms-panel" id="msOwnerPanel">
+        <div class="ms-actions">
+          <button type="button" class="btn btn-sm" onclick="msSelectAll('owner',true)">全选</button>
+          <button type="button" class="btn btn-sm" onclick="msSelectAll('owner',false)">清空</button>
+        </div>
+        <div id="msOwnerOpts"></div>
+      </div>
+    </div>
+    <label class="chk"><input type="checkbox" id="showArchivedList" onchange="toggleArchivedList(this)"> 显示已归档</label>
+    <span style="color:var(--text3);font-size:12px" id="listCount"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <colgroup>
+        <col style="width:8%"><col style="width:19%"><col style="width:5%"><col style="width:4%">
+        <col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:6%">
+        <col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:5%">
+        <col style="width:8%"><col style="width:10%">
+      </colgroup>
+      <thead><tr>
+        <th>需求号</th><th>需求名</th><th>负责人</th><th>优先级</th><th>状态</th>
+        <th>提出</th><th>研发开始</th><th>研发结束</th><th>提测</th><th>验收</th><th>周期(工作日)</th><th>剩余研发</th><th>备注</th><th>操作</th>
+      </tr></thead>
+      <tbody id="reqTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ========== 甘特图 ========== -->
+<div class="page" id="page-gantt">
+  <div class="gantt-ctrl">
+    <select id="viewMode" onchange="changeViewMode()">
+      <option value="all">全部</option>
+      <option value="week">本周（周一起）</option>
+      <option value="2week" selected>近两周（周一起）</option>
+      <option value="custom">自定义区间</option>
+    </select>
+    <span id="viewNav">
+      <button class="btn btn-sm" onclick="moveView(-1)">← 前</button>
+      <button class="btn btn-sm" onclick="moveView(1)">后 →</button>
+    </span>
+    <button class="btn btn-sm" id="workdayBtn" onclick="toggleWorkdayOnly()" title="开启后隐藏周六/周日列（调休日可结合周末加班标记查看）">只显示工作日</button>
+    <label class="chk"><input type="checkbox" id="showArchivedGantt" onchange="toggleArchivedGantt(this)"> 显示归档</label>
+    <div class="ms-filter">
+      <button type="button" class="btn btn-sm ms-btn" id="ganttStatusBtn" onclick="toggleGanttStatusPanel()">全部状态 ▾</button>
+      <div class="ms-panel" id="ganttStatusPanel">
+        <div class="ms-actions">
+          <button type="button" class="btn btn-sm" onclick="ganttStatusSelectAll(true)">全选</button>
+          <button type="button" class="btn btn-sm" onclick="ganttStatusSelectAll(false)">清空</button>
+        </div>
+        <div id="ganttStatusOpts"></div>
+      </div>
+    </div>
+    <span id="customRange" style="display:none">
+      从 <input type="date" id="customStart" onchange="renderGantt()">
+      到 <input type="date" id="customEnd" onchange="renderGantt()">
+    </span>
+    <strong id="ganttTitle" style="margin-left:8px"></strong>
+    <span style="color:var(--text3);font-size:12px;margin-left:auto">💡 拖动排期条可平移时间，拖动条两端可拉伸</span>
+  </div>
+  <div class="gantt-wrap"><div class="gantt" id="gantt"></div></div>
+  <div class="legend">
+    <span><i style="background:var(--gray)"></i>待开始</span>
+    <span><i style="background:var(--blue)"></i>进行中</span>
+    <span><i style="background:var(--yellow)"></i>待提测</span>
+    <span><i style="background:var(--orange)"></i>已提测</span>
+    <span><i style="background:var(--green)"></i>已完成</span>
+    <span><i style="background:var(--purple)"></i>已上线</span>
+    <span><i style="background:var(--red)"></i>已取消/逾期</span>
+    <span><i style="background:var(--red);width:2px;height:12px;border-radius:0"></i>今日</span>
+  </div>
+</div>
+
+<!-- ========== 成员统计 ========== -->
+<div class="page" id="page-members">
+  <div class="toolbar"><span style="color:var(--text2);font-size:13px" id="memberMonthLbl"></span><label class="chk" style="margin-left:auto"><input type="checkbox" id="incArchivedMembers" onchange="toggleArchivedMembers(this)"> 统计包含归档</label></div>
+  <div class="member-grid" id="memberGrid"></div>
+</div>
+
+<!-- ========== 需求弹窗 ========== -->
+<div class="modal-mask" id="reqModalMask">
+  <div class="modal">
+    <h2 id="reqModalTitle">新增需求</h2>
+    <div class="form-grid">
+      <div class="form-item"><label>需求号（留空自动填 -1）</label><input id="fId" placeholder="如 REQ-2026-001，留空则 -1"></div>
+      <div class="form-item"><label>负责人 *</label><select id="fOwner"></select></div>
+      <div class="form-item full"><label>需求名 *</label><input id="fName" placeholder="需求名称"></div>
+      <div class="form-item"><label>优先级</label><select id="fPriority"><option>P0</option><option selected>P1</option><option>P2</option><option>P3</option></select></div>
+      <div class="form-item"><label>状态</label><select id="fStatus"><option value="__auto">自动（按时间推算）</option><option>待开始</option><option>进行中</option><option>待提测</option><option>已提测</option><option>已完成</option><option>已上线</option><option>已取消</option></select></div>
+      <div class="form-item"><label>提出时间</label><input type="date" id="fSubmit"></div>
+      <div class="form-item"><label>研发开始时间 *</label><input type="date" id="fStart" onchange="renderOvertimePicker()"></div>
+      <div class="form-item"><label>研发结束时间 *（计划）</label><input type="date" id="fDevEnd" onchange="renderOvertimePicker()"></div>
+      <div class="form-item"><label>提测时间</label><input type="date" id="fTest"></div>
+      <div class="form-item"><label>验收时间</label><input type="date" id="fAccept"></div>
+      <div class="form-item"><label>周末加班</label><select id="fOvertime" onchange="toggleOvertime()"><option value="否">否</option><option value="是">是</option></select></div>
+      <div class="form-item full" id="overtimeWrap" style="display:none">
+        <label>加班日期（仅研发开始~研发结束之间的周末可选）</label>
+        <div id="overtimeDays" style="display:flex;flex-wrap:wrap;gap:6px;max-height:120px;overflow:auto;padding:4px 0"></div>
+      </div>
+      <div class="form-item full"><label>前置需求（可多选，Ctrl/⌘+点击；甘特图中以连线表示依赖）</label><select id="fDeps" multiple size="3" style="min-height:70px"></select></div>
+      <div class="form-item full"><label>备注</label><input id="fNote"></div>
+      <div class="form-item full"><label class="chk" id="fNotifyWrap"><input type="checkbox" id="fNotify"> 📢 保存后通过钉钉机器人通知负责人（群里 @ 对应人；需服务器模式且已配置钉钉与负责人钉钉号）</label></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('reqModalMask')">取消</button>
+      <button class="btn btn-primary" onclick="saveReq()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 钉钉配置弹窗 ========== -->
+<div class="modal-mask" id="dingModalMask">
+  <div class="modal" style="width:640px">
+    <h2>🤖 钉钉机器人连接配置</h2>
+    <div class="form-grid">
+      <div class="form-item full"><label>群机器人 Webhook 地址（在钉钉群设置 → 智能群助手 → 添加自定义机器人获取）</label><input id="dingWebhook" placeholder="https://oapi.dingtalk.com/robot/send?access_token=..."></div>
+      <div class="form-item"><label>加签 Secret（安全设置为「加签」时填写）</label><input id="dingSecret" type="password" placeholder="SEC..."></div>
+      <div class="form-item"><label>自定义关键词（安全设置为「自定义关键词」时填写）</label><input id="dingKeyword" placeholder="如：周报"></div>
+      <div class="form-item full" style="display:flex;flex-wrap:wrap;gap:16px">
+        <label class="chk"><input type="checkbox" id="dingEnabled"> 启用机器人</label>
+      </div>
+      <div class="form-item full"><label style="color:var(--text3);font-size:12px;line-height:1.6">只配置机器人连接；推送内容、手动推送和定时推送都在「📝 周报」里设置。配置保存在服务器 dingtalk_config.json，浏览器不存 Secret。</label></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('dingModalMask')">关闭</button>
+      <button class="btn" onclick="dingTest()">🧪 发送测试消息</button>
+      <button class="btn btn-primary" onclick="dingSaveConfig()">💾 保存到服务器</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 周报弹窗 ========== -->
+<div class="modal-mask" id="reportModalMask">
+  <div class="modal" style="width:660px">
+    <h2>📝 任务状态周报</h2>
+    <div class="form-grid">
+      <div class="form-item"><label>时间范围（按该区间涉及的需求统计）</label>
+        <select id="rpRange" onchange="onReportFilterChange('range')">
+          <option value="week" selected>本周（周一起）</option>
+          <option value="2week">近两周（周一起）</option>
+          <option value="custom">自定义</option>
+        </select>
+      </div>
+      <div class="form-item" style="display:flex;align-items:flex-end;gap:8px">
+        <button class="btn btn-sm" onclick="generateReport()">🔄 重新生成</button>
+      </div>
+      <div class="form-item"><label>统计开始</label><input type="date" id="rpStart" onchange="onReportFilterChange('date')"></div>
+      <div class="form-item"><label>统计结束</label><input type="date" id="rpEnd" onchange="onReportFilterChange('date')"></div>
+      <div class="form-item full" style="display:flex;flex-wrap:wrap;gap:16px">
+        <label class="chk"><input type="checkbox" id="rpArchived" onchange="onReportFilterChange('filter')"> 包含归档</label>
+        <label class="chk"><input type="checkbox" id="rpCancelled" onchange="onReportFilterChange('filter')"> 包含已取消</label>
+      </div>
+      <div class="form-item full" style="border-top:1px solid var(--border);padding-top:12px">
+        <label style="font-size:13px;color:var(--text);font-weight:600">推送设置（保存在服务器，由服务器定时执行；浏览器关掉也会推送）</label>
+      </div>
+      <div class="form-item full" style="display:flex;flex-wrap:wrap;gap:16px">
+        <label class="chk"><input type="checkbox" id="dingSchedEnabled" onchange="saveReportConfig(true)"> 开启定时推送</label>
+      </div>
+      <div class="form-item">
+        <label>推送时间（每周）</label>
+        <div style="display:flex;gap:8px">
+          <select id="dingWeekday" onchange="saveReportConfig(true)">
+            <option value="0">周一</option><option value="1">周二</option><option value="2">周三</option>
+            <option value="3">周四</option><option value="4">周五</option><option value="5">周六</option><option value="6">周日</option>
+          </select>
+          <input id="dingTime" type="time" value="09:00" onchange="saveReportConfig(true)">
+        </div>
+      </div>
+      <div class="form-item"><label>最近一次推送</label><input id="dingLastSent" readonly style="color:var(--text3)"></div>
+      <div class="form-item full">
+        <label>汇报内容（Markdown：负责人：／序号.需求号 任务名 状态；可直接编辑后复制）<span id="rpCount" style="color:var(--accent);margin-left:8px"></span></label>
+        <textarea id="rpText" rows="12" style="line-height:1.8;font-family:Consolas,Monaco,monospace"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('reportModalMask')">关闭</button>
+      <button class="btn" onclick="saveReportConfig()" title="保存推送设置到服务器">💾 保存推送设置</button>
+      <button class="btn" onclick="pushReportToDing()" title="把上面文本域的内容推送到钉钉群机器人">📤 推送钉钉</button>
+      <button class="btn" onclick="downloadReport()">⬇ 下载 MD</button>
+      <button class="btn btn-primary" onclick="copyReport()">📋 复制内容</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== AI 建任务弹窗 ========== -->
+<div class="modal-mask" id="aiModalMask">
+  <div class="modal" style="width:700px">
+    <h2>✨ AI 建任务</h2>
+    <div class="form-grid">
+      <div class="form-item full"><label>API 地址（OpenAI 兼容的 chat/completions）</label><input id="aiEndpoint" placeholder="https://api.openai.com/v1/chat/completions"></div>
+      <div class="form-item"><label>API Key（只保存在本机浏览器）</label><input id="aiKey" type="password" placeholder="sk-..."></div>
+      <div class="form-item"><label>模型</label><input id="aiModel" placeholder="如 gpt-4o-mini / deepseek-chat"></div>
+      <div class="form-item full" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="aiUseProxy" onchange="document.getElementById('aiProxyWrap').style.display = this.checked ? '' : 'none'">
+        <label for="aiUseProxy" style="margin:0;cursor:pointer">通过本地代理转发（绕过浏览器跨域 CORS 限制，需先在本机运行 ai_proxy.py）</label>
+      </div>
+      <div class="form-item full" id="aiProxyWrap" style="display:none"><label>本地代理地址</label><input id="aiProxy" value="http://127.0.0.1:8399/"></div>
+    </div>
+    <div class="form-item" style="margin-top:12px">
+      <label>需求描述（可一次描述多条；支持"下周五"这类相对时间）</label>
+      <textarea id="aiText" rows="6" oninput="aiSaveDraft()" placeholder="例：&#10;REQ-2026-011 证件照审核配置联调，负责人张三，P1，11月30日开始研发，12月9日完成，12月10日提测&#10;REQ-2026-012 批量预审工具增加自定义 headers 支持，李四负责，优先级P2，下周一开始开发，工期5个工作日"></textarea>
+    </div>
+    <div style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <label style="font-size:12px;color:var(--text2)">提示词（<code style="color:var(--accent)">{today}</code> 会自动替换为当天日期；成员名单自动附在描述前）</label>
+        <span style="display:flex;gap:6px">
+          <button class="btn btn-sm" onclick="aiResetPrompt()" title="放弃自定义，恢复内置提示词">↺ 恢复默认</button>
+          <button class="btn btn-sm" onclick="aiSavePrompt()">💾 保存提示词</button>
+        </span>
+      </div>
+      <textarea id="aiPrompt" rows="8" oninput="aiSaveDraft()" style="width:100%;margin-top:6px;font-size:12px;line-height:1.5"></textarea>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+      <span style="color:var(--text3);font-size:12px" id="aiHint"></span>
+      <button class="btn btn-primary" id="aiGenBtn" onclick="aiGenerate()">⚡ AI 解析</button>
+    </div>
+    <div id="aiPreview" style="margin-top:14px"></div>
+    <div style="margin-top:12px"><label class="chk" id="aiNotifyWrap"><input type="checkbox" id="aiNotify"> 📢 创建成功后通过钉钉机器人通知负责人（群里 @ 对应人；需服务器模式且已配置钉钉与负责人钉钉号）</label></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('aiModalMask')">取消</button>
+      <button class="btn btn-primary" id="aiCreateBtn" onclick="aiConfirmCreate()" disabled style="opacity:.5">确认创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 归档设置弹窗 ========== -->
+<div class="modal-mask" id="settingsModalMask">
+  <div class="modal" style="max-width:520px">
+    <h2>⚙ 归档设置</h2>
+    <div class="form-grid">
+      <div class="form-item full"><label class="chk"><input type="checkbox" id="setAutoArchive"> 启用自动归档（设置随服务器共享）</label></div>
+      <div class="form-item full"><label>需求完成后超过 N 天自动归档（自然日）</label><input type="number" id="setArchiveDays" min="1" max="3650" value="30"></div>
+      <div class="form-item full" style="color:var(--text3);font-size:12px;line-height:1.7">
+        完成日期取 <b>验收时间 / 提测时间 / 研发结束</b> 中最晚的一个；仅对「已完成 / 已上线」需求生效。<br>
+        手动取消归档的需求会标记为"保持活跃"，不再被自动归档；手动归档随时可在列表操作列恢复。<br>
+        归档数据不删除：列表默认隐藏，统计默认排除，勾选「包含归档」即可用于月度 / 年度总结。
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('settingsModalMask')">取消</button>
+      <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 成员弹窗 ========== -->
+<div class="modal-mask" id="memberModalMask">
+  <div class="modal" style="width:420px">
+    <h2>成员管理</h2>
+    <div style="display:flex;gap:8px;margin-bottom:6px">
+      <input id="newMemberName" placeholder="新成员姓名" style="flex:1" onkeydown="if(event.key==='Enter')addMember()">
+      <input id="newMemberDt" placeholder="钉钉号（手机号/userId，可留空）" style="flex:1.4" onkeydown="if(event.key==='Enter')addMember()">
+      <button class="btn btn-primary" onclick="addMember()">添加</button>
+    </div>
+    <div style="color:var(--text3);font-size:12px;margin-bottom:12px;line-height:1.6">钉钉号用于「新增需求 / AI 建任务」时通过群机器人 @ 对应负责人。填 11 位手机号或钉钉 userId，留空则不 @；可直接改下方输入框。</div>
+    <div id="memberList"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('memberModalMask')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 排期冲突提醒弹窗 ========== -->
+<div class="modal-mask" id="conflictModalMask">
+  <div class="modal" style="width:480px">
+    <h2>⚠ 排期冲突提醒</h2>
+    <div id="conflictContent"></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="closeModal('conflictModalMask')">知道了</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="g-drag-tip" id="gDragTip"></div>
+
+<script>
+/* ================= 数据层 ================= */
+const LS_REQ = 'rpm_requirements', LS_MEMBER = 'rpm_members';
+const STATUSES = ['待开始','进行中','待提测','已提测','已完成','已上线','已取消'];
+const STATUS_COLOR = {'待开始':'g-gray','进行中':'g-blue','待提测':'g-yellow','已提测':'g-orange','已完成':'g-green','已上线':'g-purple','已取消':'g-red'};
+/* 按时间推导状态（以今天为基准）：无研发开始时间则无法推导，返回 null */
+function deriveStatus(r){
+  if(!r.devStart) return null;
+  const t = new Date().toISOString().slice(0,10);
+  if(t < r.devStart) return '待开始';
+  if(!r.devEnd || t < r.devEnd) return '进行中';
+  if(r.testTime){
+    if(t < r.testTime) return '待提测';
+    if(r.acceptTime && t >= r.acceptTime) return '已上线';
+    return '已提测';
+  }
+  if(r.acceptTime && t >= r.acceptTime) return '已完成';
+  return '待提测';
+}
+/* 有效状态：已取消永远手动；auto===false 时用存的手动状态；否则按时间推导（推导不了回退存值） */
+function effStatus(r){
+  if(r.status === '已取消') return '已取消';
+  if(r.auto === false) return r.status;
+  return deriveStatus(r) || r.status;
+}
+const AVATAR_COLORS = ['#4f8cff','#3fb96f','#e8933a','#a371f7','#e5534b','#d4a72c','#39c5cf','#f778ba'];
+
+let requirements = [], members = [], editingId = null, viewMode = '2week', viewOffset = 0, conflictSet = new Set();
+let workdayOnly = false;   // 甘特图只显示工作日（隐藏周六/周日列）
+let _gVis = [];            // 当前渲染的可见日（1-based 天序号），拖拽换算用
+let serverMode = false;    // 服务器共享模式（由 server.py 提供 /api/state）
+let _pushTimer = null;     // 服务器同步防抖
+/* 归档设置：随服务器共享（影响数据）；视图开关：只存本机（个人查看偏好） */
+const LS_SETTINGS = 'rpm_settings', LS_UI = 'rpm_ui';
+let settings = {autoArchive: true, archiveDays: 30};
+let uiState = {showArchivedList: false, showArchivedGantt: false, includeArchivedStats: false};
+function loadSettings(){
+  try{ const s = JSON.parse(localStorage.getItem(LS_SETTINGS)); if(s && typeof s === 'object') settings = Object.assign(settings, s); }catch(e){}
+  try{ const u = JSON.parse(localStorage.getItem(LS_UI)); if(u && typeof u === 'object') uiState = Object.assign(uiState, u); }catch(e){}
+  const set = (id, v) => { const el = document.getElementById(id); if(el) el.checked = !!v; };
+  set('showArchivedList', uiState.showArchivedList);
+  set('showArchivedGantt', uiState.showArchivedGantt);
+  set('incArchivedStats', uiState.includeArchivedStats);
+  set('incArchivedMembers', uiState.includeArchivedStats);
+}
+function saveUI(){
+  localStorage.setItem(LS_UI, JSON.stringify(uiState));
+  const set = (id, v) => { const el = document.getElementById(id); if(el) el.checked = !!v; };
+  set('incArchivedStats', uiState.includeArchivedStats);
+  set('incArchivedMembers', uiState.includeArchivedStats);
+}
+/* 完成日期：验收 / 提测 / 研发结束 取最晚 */
+function completionDate(r){
+  return [r.acceptTime, r.testTime, r.devEnd].filter(Boolean).sort().pop() || '';
+}
+/* 自动归档：完成超过 N 个自然日的「已完成/已上线」需求打归档标记；手动取消归档的（keepActive）跳过 */
+function applyAutoArchive(){
+  if(!settings.autoArchive) return false;
+  const n = Math.max(1, Number(settings.archiveDays) || 30);
+  const today = new Date().toISOString().slice(0,10);
+  let changed = false;
+  requirements.forEach(r => {
+    if(r.archived || r.keepActive) return;
+    if(!['已完成','已上线'].includes(effStatus(r))) return;
+    const d = completionDate(r);
+    if(!d) return;
+    if((new Date(today + 'T00:00:00') - new Date(d + 'T00:00:00')) / 86400000 >= n){
+      r.archived = true; r.archiveAt = today; changed = true;
+    }
+  });
+  return changed;
+}
+/* 统计口径：默认只看在办，勾选后含归档 */
+function statsPool(){ return uiState.includeArchivedStats ? requirements : requirements.filter(r => !r.archived); }
+/* 单条归档 / 取消归档 */
+function archiveReq(id){
+  const r = requirements.find(x => x.id === id); if(!r) return;
+  if(r.archived){ r.archived = false; r.keepActive = true; delete r.archiveAt; toast('已恢复为在办（不再自动归档）'); }
+  else{ r.archived = true; r.archiveAt = new Date().toISOString().slice(0,10); toast('已归档'); }
+  save(); renderAll();
+}
+function toggleArchivedList(el){ uiState.showArchivedList = el.checked; saveUI(); renderList(); }
+function toggleArchivedGantt(el){ uiState.showArchivedGantt = el.checked; saveUI(); renderGantt(); }
+function toggleArchivedStats(el){ uiState.includeArchivedStats = el.checked; saveUI(); renderAll(); }
+function openSettingsModal(){
+  setAutoArchive.checked = !!settings.autoArchive;
+  setArchiveDays.value = settings.archiveDays;
+  document.getElementById('settingsModalMask').classList.add('show');
+}
+function saveSettings(){
+  const days = Math.min(3650, Math.max(1, parseInt(setArchiveDays.value, 10) || 30));
+  settings = {autoArchive: !!setAutoArchive.checked, archiveDays: days};
+  localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
+  if(applyAutoArchive()) save(); else if(serverMode) pushState();
+  closeModal('settingsModalMask');
+  renderAll();
+  toast('归档设置已保存' + (settings.autoArchive ? '（完成超过 ' + days + ' 天自动归档）' : '（自动归档已关闭）'));
+}
+
+/* 成员改名映射（旧花名 → 规范姓名）。按需填写，例如 {'旧名A':'新名A'}；不需要可留空 */
+const MEMBER_RENAME = {};
+function hintSave(msg){ document.getElementById('saveHint').textContent = msg; }
+function load(){
+  loadSettings();
+  try{ requirements = JSON.parse(localStorage.getItem(LS_REQ)) || []; }catch(e){ requirements = []; }
+  try{ members = JSON.parse(localStorage.getItem(LS_MEMBER)) || []; }catch(e){ members = []; }
+  applyRenameAndMigrate();
+}
+function applyRenameAndMigrate(){
+  if(members.some(m => MEMBER_RENAME[m.name])){
+    members.forEach(m => { if(MEMBER_RENAME[m.name]) m.name = MEMBER_RENAME[m.name]; });
+    save();
+  }
+  if(migrate()) save();
+  if(applyAutoArchive()) save();
+}
+/* 服务器同步（防抖 400ms；断开自动降级回本机并提示） */
+function pushState(){
+  if(!serverMode) return;
+  clearTimeout(_pushTimer);
+  _pushTimer = setTimeout(async () => {
+    try{
+      const resp = await fetch('/api/state', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ members, requirements, settings })
+      });
+      if(!resp.ok) throw new Error('HTTP ' + resp.status);
+      hintSave('数据：服务器共享 · 已同步 ' + new Date().toLocaleTimeString('zh-CN'));
+    }catch(e){
+      serverMode = false;
+      hintSave('⚠ 服务器连接中断，后续改动只保存到本机');
+    }
+  }, 400);
+}
+/* 启动时探测服务器：通了就切换为共享数据（服务器空则把本机数据上传做首次迁移） */
+async function initSharedData(){
+  let data = null;
+  try{
+    const resp = await fetch('/api/state', { cache: 'no-store' });
+    if(resp.ok) data = await resp.json();
+  }catch(e){ /* 纯本地文件打开，走本地模式 */ }
+  if(data){
+    serverMode = true;
+    if(data.settings && typeof data.settings === 'object') settings = Object.assign(settings, data.settings);
+    const sMembers = Array.isArray(data.members) ? data.members : [];
+    const sReqs = Array.isArray(data.requirements) ? data.requirements : [];
+    if(sMembers.length || sReqs.length){
+      members = sMembers; requirements = sReqs;
+      localStorage.setItem(LS_REQ, JSON.stringify(requirements));
+      localStorage.setItem(LS_MEMBER, JSON.stringify(members));
+      hintSave('数据：服务器共享 · ' + new Date().toLocaleTimeString('zh-CN'));
+      applyRenameAndMigrate();
+      renderAll();
+    }else if(members.length || requirements.length){
+      hintSave('数据：服务器共享（本机数据已上传）');
+      pushState();   // 服务器空白：上传本机已有数据，作为首次迁移
+    }else{
+      hintSave('数据：服务器共享');
+    }
+  }else{
+    serverMode = false;
+    if(!localStorage.getItem(LS_REQ) && !localStorage.getItem(LS_MEMBER)) seedDemo();
+    renderAll();
+  }
+}
+/* 旧字段(start/test/end) → 新字段(submitTime/devStart/devEnd/testTime/acceptTime) */
+function migrate(){
+  let changed = false;
+  requirements.forEach(r => {
+    if(r.start !== undefined){ r.devStart = r.start; delete r.start; changed = true; }
+    if(r.test !== undefined){ r.testTime = r.test; delete r.test; changed = true; }
+    if(r.end !== undefined){
+      r.devEnd = r.end;
+      if(r.status === '已完成' && !r.acceptTime) r.acceptTime = r.end;
+      delete r.end; changed = true;
+    }
+    if(r.submitTime === undefined){ r.submitTime = ''; changed = true; }
+    if(r.acceptTime === undefined){ r.acceptTime = ''; changed = true; }
+    if(r.overtime === undefined){ r.overtime = []; changed = true; }
+    // 多人协作(分工)已下线：分工第一个人回填为负责人，分工加班并入需求级加班，随后清除分工
+    if(r.assignments !== undefined){
+      if(r.assignments.length){
+        if(!r.owner) r.owner = r.assignments[0].memberId || '';
+        r.assignments.forEach(a => {
+          if(r.overtime.length) return;                    // 只并入第一份加班，避免重复
+          (a.overtime || []).forEach(d => { if(!r.overtime.includes(d)) r.overtime.push(d); });
+        });
+        r.overtime.sort();
+      }
+      delete r.assignments; changed = true;
+    }
+  });
+  return changed;
+}
+function save(){
+  localStorage.setItem(LS_REQ, JSON.stringify(requirements));
+  localStorage.setItem(LS_MEMBER, JSON.stringify(members));
+  if(serverMode){ pushState(); hintSave('数据：服务器共享 · 保存中…'); }
+  else hintSave('已自动保存 ' + new Date().toLocaleTimeString('zh-CN') + '（本机）');
+}
+function seedDemo(){
+  const d = n => { const t = new Date(); t.setDate(t.getDate()+n); return t.toISOString().slice(0,10); };
+  members = ['张伟','李娜','王强','刘洋'].map(n => ({id: uid(), name: n}));
+  requirements = [
+    {id:uid(), reqId:'REQ-2026-001', name:'证件照审核配置生成', owner:members[0].id, priority:'P0', status:'进行中', submitTime:d(-15), devStart:d(-10), devEnd:d(5), testTime:d(8), acceptTime:'', note:'mass平台'},
+    {id:uid(), reqId:'REQ-2026-002', name:'批量预审 EXE 工具', owner:members[0].id, priority:'P1', status:'已提测', submitTime:d(-25), devStart:d(-20), devEnd:d(-2), testTime:d(-2), acceptTime:d(6), note:''},
+    {id:uid(), reqId:'REQ-2026-003', name:'材料预审接口联调', owner:members[1].id, priority:'P1', status:'进行中', submitTime:d(-8), devStart:d(-5), devEnd:d(10), testTime:d(12), acceptTime:'', note:''},
+    {id:uid(), reqId:'REQ-2026-004', name:'审核要点白名单同步', owner:members[1].id, priority:'P2', status:'待开始', submitTime:d(-3), devStart:d(2), devEnd:d(14), testTime:d(16), acceptTime:'', note:''},
+    {id:uid(), reqId:'REQ-2026-005', name:'预审结果报表导出', owner:members[2].id, priority:'P2', status:'已完成', submitTime:d(-35), devStart:d(-30), devEnd:d(-12), testTime:d(-12), acceptTime:d(-8), note:''},
+    {id:uid(), reqId:'REQ-2026-006', name:'证书 OCR 识别优化', owner:members[2].id, priority:'P0', status:'进行中', submitTime:d(-6), devStart:d(-3), devEnd:d(12), testTime:d(15), acceptTime:'', note:''},
+    {id:uid(), reqId:'REQ-2026-007', name:'历史数据迁移', owner:members[3].id, priority:'P1', status:'已取消', submitTime:d(-18), devStart:d(-15), devEnd:'', testTime:'', acceptTime:'', note:'暂缓'}
+  ];
+  save();
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function mName(id){ const m = members.find(x => x.id === id); return m ? m.name : '未分配'; }
+function mColor(id){ const i = members.findIndex(x => x.id === id); return AVATAR_COLORS[(i<0?0:i)%AVATAR_COLORS.length]; }
+function esc(s){ return String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* ================= 工时计算（仅工作日，加班日记入） ================= */
+function isWeekendStr(ds){
+  const d = new Date(ds + 'T00:00:00').getDay();
+  return d === 0 || d === 6;
+}
+/* s~e（含端点，YYYY-MM-DD）之间的工作日数：周一~周五计 1，周末不计，除非该周末日在 overtime 列表中 */
+function workdaysBetween(s, e, overtime){
+  if(!s || !e) return 0;
+  const ot = new Set(overtime || []);
+  let cnt = 0;
+  const t0 = new Date(s + 'T00:00:00').getTime(), t1 = new Date(e + 'T00:00:00').getTime();
+  for(let t = t0; t <= t1; t += 86400000){
+    const ds = fmt2(new Date(t));
+    if(!isWeekendStr(ds) || ot.has(ds)) cnt++;
+  }
+  return cnt;
+}
+function addDaysStr(ds, n){
+  return fmt2(new Date(new Date(ds + 'T00:00:00').getTime() + n * 86400000));
+}
+function isOverdue(r){
+  const today = new Date().toISOString().slice(0,10);
+  const st = effStatus(r);
+  if(st === '已完成' || st === '已上线' || st === '已取消') return false;
+  // 研发应结束但未提测/未完成 → 逾期；应提测但未提测 → 逾期
+  return (r.devEnd && r.devEnd < today && st !== '已提测') ||
+         (r.testTime && !['已提测','已完成','已上线'].includes(st) && r.testTime < today);
+}
+function duration(r){
+  if(!r.devStart) return '-';
+  const end = r.devEnd || r.testTime || new Date().toISOString().slice(0,10);
+  return workdaysBetween(r.devStart, end, r.overtime);
+}
+/* 剩余研发时间（工作日口径）：以"研发结束时间（计划）"为基准，加班日记入 */
+function remainingDev(r){
+  const st = effStatus(r);
+  if(st === '已取消') return {txt:'—', cls:'var(--text3)'};
+  if(st === '已完成' || st === '已上线') return {txt:'0 天', cls:'var(--green)'};
+  if(!r.devEnd) return {txt:'未定', cls:'var(--text3)'};
+  const today = new Date().toISOString().slice(0,10);
+  if(r.devEnd < today){
+    const od = workdaysBetween(addDaysStr(r.devEnd, 1), today);
+    return {txt: od > 0 ? '逾期 ' + od + ' 天' : '已到期', cls:'var(--red)'};
+  }
+  if(!r.devStart) return {txt:'未开始·共 ' + workdaysBetween(today, r.devEnd, r.overtime) + ' 天', cls:'var(--orange)'};
+  const days = workdaysBetween(today, r.devEnd, r.overtime);
+  return {txt:'剩 ' + days + ' 天', cls: days <= 3 ? 'var(--orange)' : 'var(--green)'};
+}
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 1800);
+}
+
+/* ================= 排期冲突（按负责人判定） ================= */
+/* 研发区间：devStart → devEnd（无则退 testTime），都无则无法判定 */
+function devRange(r){
+  if(!r.devStart) return null;
+  const end = r.devEnd || r.testTime;
+  if(!end) return null;
+  return {s:new Date(r.devStart).getTime(), e:new Date(end).getTime()};
+}
+/* 两条需求研发区间重叠的工作日数 */
+function overlapDays(a, b){
+  const ra = devRange(a), rb = devRange(b);
+  if(!ra || !rb) return 0;
+  const s = Math.max(ra.s, rb.s), e = Math.min(ra.e, rb.e);
+  if(e < s) return 0;
+  return workdaysBetween(fmt2(new Date(s)), fmt2(new Date(e)));
+}
+/* 全局冲突集合：同负责人、非已取消、研发区间重叠的需求 id */
+function computeConflicts(){
+  const set = new Set();
+  const byOwner = {};
+  requirements.filter(r => !r.archived && effStatus(r) !== '已取消' && r.owner && devRange(r))
+    .forEach(r => (byOwner[r.owner] = byOwner[r.owner] || []).push(r));
+  for(const oid in byOwner){
+    const list = byOwner[oid];
+    for(let i = 0; i < list.length; i++)
+      for(let j = i + 1; j < list.length; j++)
+        if(overlapDays(list[i], list[j]) > 0){ set.add(list[i].id); set.add(list[j].id); }
+  }
+  return set;
+}
+function findConflictsOf(req){
+  return requirements.filter(r => r.id !== req.id && r.owner && r.owner === req.owner
+    && !r.archived && effStatus(r) !== '已取消' && overlapDays(req, r) > 0);
+}
+function fmtRange(r){ return (r.devStart || '?') + ' ~ ' + (r.devEnd || r.testTime || '未定'); }
+function showConflictModal(req){
+  const cfs = findConflictsOf(req);
+  if(!cfs.length) return;
+  document.getElementById('conflictContent').innerHTML = `
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+      你给 <b style="color:var(--text)">${esc(mName(req.owner))}</b> 安排的需求
+      <b style="color:var(--text)">${esc(req.reqId)} ${esc(req.name)}</b>（${fmtRange(req)}）<br>
+      与以下 ${cfs.length} 项需求的研发时间重叠：
+    </p>
+    ${cfs.map(c => `<div class="member-list-item">
+      <span><b>${esc(c.reqId)}</b> ${esc(c.name)}<br>
+      <span style="color:var(--text3);font-size:12px">${fmtRange(c)}　<span style="color:var(--red)">重叠 ${overlapDays(req, c)} 个工作日</span></span></span>
+    </div>`).join('')}
+    <p style="font-size:12px;color:var(--text3);margin-top:10px">提示：工时按工作日计算（周末不计）；成员统计中的占用已自动去重，重叠工时会单独显示。多人协作请拆成多条相同需求分别指派。</p>`;
+  document.getElementById('conflictModalMask').classList.add('show');
+}
+
+function switchTab(btn){
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('page-' + btn.dataset.page).classList.add('active');
+  renderAll();
+}
+
+/* ================= 总览 ================= */
+function renderOverview(){
+  const pool = statsPool();
+  const cnt = s => pool.filter(r => effStatus(r) === s).length;
+  const overdue = pool.filter(isOverdue).length;
+  document.getElementById('statCards').innerHTML = [
+    [uiState.includeArchivedStats ? '总需求（含归档）' : '总需求（在办）', pool.length, 'var(--text)'],
+    ['待开始', cnt('待开始'), 'var(--gray)'],
+    ['进行中', cnt('进行中'), 'var(--blue)'],
+    ['待提测', cnt('待提测'), 'var(--yellow)'],
+    ['已提测', cnt('已提测'), 'var(--orange)'],
+    ['已完成', cnt('已完成'), 'var(--green)'],
+    ['已上线', cnt('已上线'), 'var(--purple)'],
+    ['⚠ 逾期', overdue, 'var(--red)']
+  ].map(([l,v,c]) => `<div class="card"><div class="lbl">${l}</div><div class="num" style="color:${c}">${v}</div></div>`).join('');
+
+  const barChart = (elId, data, colors) => {
+    const max = Math.max(1, ...data.map(d => d.count));
+    document.getElementById(elId).innerHTML = data.length ? data.map(d =>
+      `<div class="bar-row"><div class="name" title="${esc(d.label)}">${esc(d.label)}</div>
+       <div class="track"><div class="fill" style="width:${d.count/max*100}%;background:${colors[d.label]||'var(--accent)'}"></div></div>
+       <div class="cnt">${d.count}</div></div>`).join('') : '<div class="empty">暂无数据</div>';
+  };
+  barChart('chartStatus', STATUSES.map(s => ({label:s, count:cnt(s)})), {'待开始':'var(--gray)','进行中':'var(--blue)','待提测':'var(--yellow)','已提测':'var(--orange)','已完成':'var(--green)','已上线':'var(--purple)','已取消':'var(--red)'});
+  barChart('chartPriority', ['P0','P1','P2','P3'].map(p => ({label:p, count:pool.filter(r => r.priority === p).length})), {P0:'var(--red)',P1:'var(--orange)',P2:'var(--blue)',P3:'var(--gray)'});
+  const byOwner = members.map(m => ({label:m.name, count:pool.filter(r => effStatus(r) !== '已取消' && r.owner === m.id).length}));
+  byOwner.sort((a,b) => b.count - a.count);
+  barChart('chartOwner', byOwner, {});
+}
+
+/* ================= 需求列表 ================= */
+/* 状态/负责人多选筛选：Set 为空表示全部 */
+const MS_FILTERS = {status: new Set(), owner: new Set()};
+function msCap(kind){ return kind === 'status' ? 'Status' : 'Owner'; }
+function msRenderOptions(kind, items){
+  const box = document.getElementById('ms' + msCap(kind) + 'Opts');
+  if(!box) return;
+  const set = MS_FILTERS[kind];
+  box.innerHTML = items.map(o => `<label><input type="checkbox" data-ms="${kind}" value="${esc(o.v)}"${set.has(o.v) ? ' checked' : ''} onchange="msOnChange()"> ${esc(o.t)}</label>`).join('')
+    || '<span style="color:var(--text3);font-size:12px">暂无可选项</span>';
+}
+function msOnChange(){
+  ['status', 'owner'].forEach(k => {
+    const set = new Set();
+    document.querySelectorAll('input[data-ms="' + k + '"]:checked').forEach(el => set.add(el.value));
+    MS_FILTERS[k] = set;
+  });
+  msUpdateButtons();
+  renderList();
+}
+function msUpdateButtons(){
+  const s = MS_FILTERS.status;
+  const sTxt = !s.size ? '全部状态' : (s.size === 1 ? '状态：' + [...s][0] : '状态(' + s.size + ')');
+  document.getElementById('msStatusBtn').textContent = sTxt + ' ▾';
+  const o = MS_FILTERS.owner;
+  const names = [...o].map(id => (members.find(m => m.id === id) || {}).name || '未分配');
+  const oTxt = !o.size ? '全部负责人' : (o.size === 1 ? '负责人：' + names[0] : '负责人(' + o.size + ')');
+  document.getElementById('msOwnerBtn').textContent = oTxt + ' ▾';
+}
+function toggleMsPanel(kind){
+  const panel = document.getElementById('ms' + msCap(kind) + 'Panel');
+  const opened = panel.classList.contains('show');
+  document.querySelectorAll('.ms-panel').forEach(p => p.classList.remove('show'));
+  if(!opened) panel.classList.add('show');
+}
+function msSelectAll(kind, all){
+  document.querySelectorAll('input[data-ms="' + kind + '"]').forEach(el => { el.checked = all; });
+  msOnChange();
+}
+document.addEventListener('click', e => {
+  if(!e.target.closest || !e.target.closest('.ms-filter')){
+    document.querySelectorAll('.ms-panel').forEach(p => p.classList.remove('show'));
+  }
+});
+function renderList(){
+  const kw = document.getElementById('filterKw').value.trim().toLowerCase();
+  const fs = MS_FILTERS.status, fo = MS_FILTERS.owner;
+  let rows = requirements.filter(r =>
+    (uiState.showArchivedList || !r.archived) &&
+    (!fs.size || fs.has(effStatus(r))) && (!fo.size || fo.has(r.owner)) &&
+    (!kw || (r.reqId + r.name + (r.note||'')).toLowerCase().includes(kw))
+  );
+  rows.sort((a,b) => (a.start||'9999').localeCompare(b.start||'9999'));
+  document.getElementById('listCount').textContent = `共 ${rows.length} 条`;
+  const tb = document.getElementById('reqTbody');
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="14" class="empty">暂无匹配的需求，点击右上角「新增需求」创建</td></tr>'; return; }
+  const tagCls = {'待开始':'tag-gray','进行中':'tag-blue','待提测':'tag-yellow','已提测':'tag-orange','已完成':'tag-green','已上线':'tag-purple','已取消':'tag-red'};
+  tb.innerHTML = rows.map(r => {
+    const od = isOverdue(r);
+    const rem = remainingDev(r);
+    const st = effStatus(r);
+    return `<tr class="${r.archived ? 'archived-row' : ''}">
+      <td>${esc(r.reqId)}</td>
+      <td title="${esc(r.name)}">${esc(r.name)}${r.archived ? ' <span class="tag tag-archive" title="归档于 ' + esc(r.archiveAt || '') + '">🗄 已归档</span>' : ''}${od ? ' <span class="tag tag-red">逾期</span>' : ''}${conflictSet.has(r.id) ? ' <span class="tag tag-red" title="与该负责人的其他需求研发时间重叠">⚠冲突</span>' : ''}${(r.deps && r.deps.length) ? ` <span class="tag tag-yellow" title="前置需求：${esc(depLabel(r))}">⛓${r.deps.length}</span>` : ''}</td>
+      <td><span style="color:${mColor(r.owner)}">●</span> ${esc(mName(r.owner))}</td>
+      <td>${esc(r.priority)}</td>
+      <td><span class="tag ${tagCls[st]}" title="${r.auto === false ? '手动状态' : '按时间自动推算'}">${st}</span></td>
+      <td>${r.submitTime||'—'}</td>
+      <td>${r.devStart||'—'}</td>
+      <td class="${od ? 'overdue' : ''}">${r.devEnd||'—'}</td>
+      <td>${r.testTime||'—'}</td>
+      <td>${r.acceptTime||'—'}</td>
+      <td>${duration(r)}</td>
+      <td style="color:${rem.cls};font-weight:600;white-space:nowrap">${rem.txt}</td>
+      <td title="${esc(r.note||'')}">${esc((r.note||'').slice(0,12))}</td>
+      <td class="ops">
+        <button class="btn btn-sm" onclick="openReqModal('${r.id}')">编辑</button>
+        <button class="btn btn-sm" onclick="archiveReq('${r.id}')" title="${r.archived ? '恢复为在办并标记为保持活跃' : '归档后从日常列表隐藏'}">${r.archived ? '恢复' : '归档'}</button>
+        <button class="btn btn-sm btn-danger" onclick="delReq('${r.id}')">删除</button>
+      </td></tr>`;
+  }).join('');
+}
+
+/* ================= 甘特图（排期视图） ================= */
+/* 成员甘特图状态多选：Set 为空表示全部；已取消在甘特图中始终隐藏，不提供选项 */
+const GANTT_STATUS = new Set();
+const GANTT_STATUS_OPTS = STATUSES.filter(s => s !== '已取消');
+function ganttMatchStatus(r){ return !GANTT_STATUS.size || GANTT_STATUS.has(effStatus(r)); }
+function ganttStatusUpdateBtn(){
+  const btn = document.getElementById('ganttStatusBtn');
+  if(!btn) return;
+  const s = GANTT_STATUS;
+  const txt = !s.size ? '全部状态' : (s.size === 1 ? '状态：' + [...s][0] : '状态(' + s.size + ')');
+  btn.textContent = txt + ' ▾';
+}
+function ganttStatusRenderOpts(){
+  const box = document.getElementById('ganttStatusOpts');
+  if(!box) return;
+  box.innerHTML = GANTT_STATUS_OPTS.map(st =>
+    `<label><input type="checkbox" data-gs="${esc(st)}"${GANTT_STATUS.has(st) ? ' checked' : ''} onchange="ganttStatusOnChange()"> ${esc(st)}</label>`
+  ).join('');
+}
+function ganttStatusOnChange(){
+  GANTT_STATUS.clear();
+  document.querySelectorAll('input[data-gs]:checked').forEach(el => GANTT_STATUS.add(el.value));
+  ganttStatusUpdateBtn();
+  renderGantt();
+}
+function ganttStatusSelectAll(all){
+  document.querySelectorAll('input[data-gs]').forEach(el => { el.checked = all; });
+  ganttStatusOnChange();
+}
+function toggleGanttStatusPanel(){
+  const panel = document.getElementById('ganttStatusPanel');
+  const opened = panel.classList.contains('show');
+  document.querySelectorAll('.ms-panel').forEach(p => p.classList.remove('show'));
+  if(!opened){ ganttStatusRenderOpts(); panel.classList.add('show'); }
+}
+function monthRange(offset){   // 供成员统计使用
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
+  return {first, last, days: last.getDate()};
+}
+function mondayOf(d){
+  const t = new Date(d);
+  t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  t.setHours(0, 0, 0, 0);
+  return t;
+}
+/* 视图范围：全部 / 本周 / 近两周（周一起） / 自定义 */
+function computeViewRange(){
+  const today = new Date();
+  if(viewMode === 'week' || viewMode === '2week'){
+    const span = viewMode === 'week' ? 7 : 14;
+    const first = mondayOf(new Date(today.getTime() + viewOffset * span * 86400000));
+    const end = new Date(first.getTime() + (span - 1) * 86400000);
+    const name = viewMode === 'week' ? '本周' : '近两周';
+    return {first, days: span, label: fmt2(first) + ' ~ ' + fmt2(end) + '（' + name + '，周一起）'};
+  }
+  if(viewMode === 'custom'){
+    const s = document.getElementById('customStart').value || fmt2(today);
+    const e = document.getElementById('customEnd').value || fmt2(new Date(today.getTime() + 13 * 86400000));
+    const first = new Date(s + 'T00:00:00');
+    const days = Math.max(1, Math.round((new Date(e + 'T00:00:00') - first) / 86400000) + 1);
+    return {first, days, label: s + ' ~ ' + e + '（自定义）'};
+  }
+  // 全部：所有时间字段的最小~最大，对齐到周界（周一起）
+  let minT = null, maxT = null;
+  requirements.forEach(r => [r.submitTime, r.devStart, r.devEnd, r.testTime, r.acceptTime].forEach(t => {
+    if(!t) return;
+    const tt = new Date(t + 'T00:00:00').getTime();
+    if(minT === null || tt < minT) minT = tt;
+    if(maxT === null || tt > maxT) maxT = tt;
+  }));
+  if(minT === null){
+    const first = mondayOf(today);
+    return {first, days: 14, label: '全部（暂无数据，默认展示两周）'};
+  }
+  const first = mondayOf(new Date(minT));
+  const end = new Date(mondayOf(new Date(maxT)).getTime() + 6 * 86400000);
+  const days = Math.round((end - first) / 86400000) + 1;
+  return {first, days, label: '全部（' + fmt2(first) + ' ~ ' + fmt2(end) + '）'};
+}
+/* 需求是否进入视图：任一时间点落在范围内，或研发区间与范围有交集（开始/结束在内、过程横跨都算） */
+function inViewRange(r, vs, ve){
+  for(const p of [r.submitTime, r.devStart, r.devEnd, r.testTime, r.acceptTime]){
+    if(!p) continue;
+    const t = new Date(p + 'T00:00:00').getTime();
+    if(t >= vs && t <= ve) return true;
+  }
+  const dr = devRange(r);
+  return !!(dr && dr.s <= ve && dr.e >= vs);
+}
+function changeViewMode(){
+  viewMode = document.getElementById('viewMode').value;
+  viewOffset = 0;
+  document.getElementById('customRange').style.display = viewMode === 'custom' ? '' : 'none';
+  document.getElementById('viewNav').style.display = ['week','2week'].includes(viewMode) ? '' : 'none';
+  if(viewMode === 'custom' && !document.getElementById('customStart').value){
+    const t = new Date();
+    document.getElementById('customStart').value = fmt2(mondayOf(t));
+    document.getElementById('customEnd').value = fmt2(new Date(mondayOf(t).getTime() + 13 * 86400000));
+  }
+  renderGantt();
+}
+function moveView(dir){ viewOffset += dir; renderGantt(); }
+function toggleWorkdayOnly(){
+  workdayOnly = !workdayOnly;
+  document.getElementById('workdayBtn').classList.toggle('on', workdayOnly);
+  renderGantt();
+}
+
+/* ===== 成员心情表情：固定自然本周（周一~周五工作日），与视图范围无关 =====
+   排满 = 每个工作日都有研发任务覆盖；重叠 = 某工作日有 ≥2 个任务覆盖
+   排满+重叠 🐶 累成狗 / 排满无重叠 😎 得心应手 / 未排满 🏖️ 悠闲 */
+const MOOD = {tired:'🐶', easy:'😎', chill:'🏖️'};
+function memberMood(mid){
+  const mon = mondayOf(new Date());
+  const days = [];
+  for(let i = 0; i < 5; i++){ const d = new Date(mon); d.setDate(mon.getDate() + i); days.push(fmt2(d)); }
+  const tasks = requirements.filter(r => r.owner === mid && !r.archived && effStatus(r) !== '已取消'
+    && r.devStart && (r.devEnd || r.testTime));
+  let full = true, overlap = false;
+  days.forEach(ds => {
+    const cnt = tasks.filter(r => r.devStart <= ds && ds <= (r.devEnd || r.testTime)).length;
+    if(cnt === 0) full = false;
+    if(cnt >= 2) overlap = true;
+  });
+  if(full && overlap) return {emoji:MOOD.tired, tip:'累成狗：本周工作日排满，且有任务重叠'};
+  if(full) return {emoji:MOOD.easy, tip:'得心应手：本周工作日排满，无重叠'};
+  return {emoji:MOOD.chill, tip:'悠闲：本周工作日未排满'};
+}
+
+function renderGantt(){
+  const {first, days, label} = computeViewRange();
+  document.getElementById('ganttTitle').textContent = label + (workdayOnly ? '（仅工作日）' : '') + (uiState.showArchivedGantt ? '（含归档）' : '')
+    + (GANTT_STATUS.size ? '（状态：' + [...GANTT_STATUS].join('、') + '）' : '');
+  const DAY_W = days > 45 ? 14 : 22;   // 大范围时压缩列宽
+  const today = new Date().toISOString().slice(0,10);
+  const vs = first.getTime(), ve = vs + days * 86400000 - 1;
+
+  // 可见日（1-based 天序号）与 日→列号 映射；只显示工作日时隐藏周六/周日
+  const dtAt = d => new Date(first.getFullYear(), first.getMonth(), first.getDate() + d - 1);
+  const visDays = [];
+  for(let d = 1; d <= days; d++){
+    if(workdayOnly){ const g = dtAt(d).getDay(); if(g === 0 || g === 6) continue; }
+    visDays.push(d);
+  }
+  const colOf = {};  visDays.forEach((d, i) => colOf[d] = i);
+  const nCols = visDays.length;
+  const totalW = nCols * DAY_W;
+  _gVis = visDays;
+
+  // header：上行为周刻度（每周一起），下行为每日日期
+  const WK = '日一二三四五六';
+  let headCells = '';
+  const weekStarts = visDays.filter((d, i) => i === 0 || dtAt(d).getDay() === 1);
+  weekStarts.forEach((d, i) => {
+    const c0 = colOf[d], c1 = (i + 1 < weekStarts.length) ? colOf[weekStarts[i+1]] : nCols;
+    const dt = dtAt(d);
+    headCells += `<div class="week-cell" style="left:${c0*DAY_W}px;width:${(c1-c0)*DAY_W}px">${dt.getMonth()+1}/${dt.getDate()} 周${WK[dt.getDay()]}</div>`;
+  });
+  let dayLines = '', wkndCols = '';
+  visDays.forEach(d => {
+    const dt = dtAt(d);
+    const isWknd = dt.getDay() === 0 || dt.getDay() === 6;
+    const isToday = fmt2(dt) === today;
+    dayLines += `<div class="day-cell${isWknd ? ' wknd' : ''}${isToday ? ' today' : ''}" style="left:${colOf[d]*DAY_W}px;width:${DAY_W}px">${dt.getDate()}</div>`;
+    if(isWknd) wkndCols += `<div class="wknd-col" style="left:${colOf[d]*DAY_W}px;width:${DAY_W}px"></div>`;
+  });
+  const todayDay = Math.round((new Date(today) - first) / 86400000) + 1;
+  const todayLine = (colOf[todayDay] !== undefined) ? `<div class="today-line" style="left:${(colOf[todayDay] + 0.5) * DAY_W}px"></div>` : '';
+
+  const barGeo = {};   // 需求id → {row, left, w}，画依赖连线用
+  const rows = members.map((m, rowIdx) => {
+    let bars = '';
+    requirements.forEach(r => {
+      const st = effStatus(r);
+      if((r.archived && !uiState.showArchivedGantt) || st === '已取消' || r.owner !== m.id || !inViewRange(r, vs, ve)) return;
+      if(!ganttMatchStatus(r)) return;
+      const range = devRange(r);
+      if(!range) return;
+      const bs = new Date(range.s), be = new Date(range.e);
+      const sDay = Math.round((bs - first) / 86400000) + 1;   // 1-based
+      const eDay = Math.round((be - first) / 86400000) + 1;
+      // 可见列区间：第一条 >= sDay 的可见日与最后一条 <= eDay 的可见日（周末被隐藏时条会吸附到相邻工作日）
+      let sc = -1, ec = -1;
+      for(const d of visDays){ if(sc < 0 && d >= sDay) sc = colOf[d]; if(d <= eDay) ec = colOf[d]; }
+      if(sc < 0 || ec < 0 || sc > ec) return;
+      const left = sc * DAY_W, w = Math.max(DAY_W * 0.6, (ec - sc + 1) * DAY_W - 2);
+      barGeo[r.id] = {row: rowIdx, left, w};
+      let cls = STATUS_COLOR[st];
+      if(isOverdue(r)) cls = 'g-red';
+      if(conflictSet.has(r.id)) cls += ' g-conflict';
+      const label2 = w > 60 ? esc(r.reqId) : '';
+      const otTxt = (r.overtime && r.overtime.length) ? `\n加班：${r.overtime.join('、')}` : '';
+      const depTxt = (r.deps && r.deps.length) ? `\n前置：${depLabel(r)}` : '';
+      // 排期条完全显示在视图内时才支持拖拽编辑
+      const draggable = sDay >= 1 && eDay <= days;
+      const tipExtra = draggable ? '\n（可拖动调整排期，边缘可拉伸）' : '';
+      const handles = draggable ? `<div class="g-handle l" onmousedown="startGanttDrag(event,'${r.id}','l',${DAY_W},${vs},${nCols})"></div><div class="g-handle r" onmousedown="startGanttDrag(event,'${r.id}','r',${DAY_W},${vs},${nCols})"></div>` : '';
+      const bodyDrag = draggable ? `onmousedown="startGanttDrag(event,'${r.id}','move',${DAY_W},${vs},${nCols})"` : '';
+      bars += `<div class="g-bar ${cls}" ${bodyDrag} style="left:${left}px;width:${w}px" title="${esc(r.reqId)} ${esc(r.name)}\n研发：${fmt2(bs)} → ${fmt2(be)}${otTxt}${depTxt}\n${remainingDev(r).txt}${conflictSet.has(r.id) ? '\n⚠ 排期冲突' : ''}\n状态：${st}${tipExtra}">${handles}${label2}</div>`;
+    });
+    const mood = memberMood(m.id);
+    return `<div class="gantt-row">
+      <div class="gantt-names"><span style="color:${mColor(m.id)}">●</span> ${esc(m.name)}<span class="mood-emoji" title="${mood.tip}">${mood.emoji}</span></div>
+      <div class="gantt-cells"><div class="gantt-bar-zone" style="width:${totalW}px">${wkndCols}${todayLine}${bars}</div></div>
+    </div>`;
+  }).join('');
+
+  // 前置依赖连线：前置条右缘中心 → 后继条左缘中心，水平贝塞尔 + 箭头
+  const HEAD_H = 50, ROW_H = 44, BAR_MID = 22;   // 与 CSS 保持一致
+  let paths = '';
+  requirements.forEach(r => {
+    const g2 = barGeo[r.id];
+    if(!g2 || !r.deps || !r.deps.length) return;
+    r.deps.forEach(did => {
+      const g1 = barGeo[did];
+      if(!g1) return;   // 前置不在当前视图/未分配/已取消时不画
+      const x1 = g1.left + g1.w, y1 = HEAD_H + g1.row * ROW_H + BAR_MID;
+      const x2 = g2.left,        y2 = HEAD_H + g2.row * ROW_H + BAR_MID;
+      const dx = Math.max(24, Math.abs(x2 - x1) / 2);
+      const pre = requirements.find(x => x.id === did);
+      paths += `<path class="dep-path" d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2 - 2} ${y2}"><title>${esc(pre ? pre.reqId : '')} → ${esc(r.reqId)}</title></path>`;
+    });
+  });
+  const depSvg = paths ? `<svg class="dep-links" style="left:150px;width:${totalW}px;height:${HEAD_H + members.length * ROW_H}px" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="depArr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--yellow)"/></marker></defs>${paths}</svg>` : '';
+
+  document.getElementById('gantt').innerHTML = `
+    <div class="gantt-head">
+      <div class="gantt-names">成员 / 日期</div>
+      <div class="gantt-cells" style="width:${totalW}px">${dayLines}${headCells}${todayLine}</div>
+    </div>${rows || '<div class="empty">暂无成员，请先在「成员管理」中添加</div>'}${depSvg}`;
+}
+
+/* ================= 甘特图拖拽编辑 ================= */
+/* mode: move=整体平移, l=拖左边缘改开始, r=拖右边缘改结束；统一改需求的研发开始/结束 */
+let _gd = null;
+function startGanttDrag(ev, reqId, mode, dayW, viewStart, viewDays){
+  ev.preventDefault(); ev.stopPropagation();
+  const r = requirements.find(x => x.id === reqId);
+  if(!r) return;
+  const range = devRange(r);
+  if(!range) return;
+  // 起点/终点换算为可见列号（周末列隐藏时吸附到相邻工作日）
+  const sDay = Math.round((range.s - viewStart) / 86400000) + 1;
+  const eDay = Math.round((range.e - viewStart) / 86400000) + 1;
+  let s0 = -1, e0 = -1;
+  for(let i = 0; i < _gVis.length; i++){ if(s0 < 0 && _gVis[i] >= sDay) s0 = i; if(_gVis[i] <= eDay) e0 = i; }
+  if(s0 < 0 || e0 < 0) return;
+  _gd = { reqId, mode, dayW, viewStart, viewDays, s0, e0, limS: 0, limE: viewDays - 1,
+          startX: ev.clientX, startY: ev.clientY, moved: false,
+          bar: ev.currentTarget.classList && ev.currentTarget.classList.contains('g-handle') ? ev.currentTarget.parentElement : ev.currentTarget };
+  document.addEventListener('mousemove', onGanttDrag);
+  document.addEventListener('mouseup', endGanttDrag);
+}
+/* 列号 → 日期字符串：经 _gVis（1-based 可见日）换算，隐藏列自动吸附到相邻可见日 */
+function gdDay(idx){ return fmt2(new Date(_gd.viewStart + (_gVis[idx] - 1) * 86400000)); }
+function onGanttDrag(ev){
+  if(!_gd) return;
+  const dx = ev.clientX - _gd.startX;
+  const dd = Math.round(dx / _gd.dayW);
+  if(!_gd.moved && Math.abs(dx) < 3 && Math.abs(ev.clientY - _gd.startY) < 3) return;
+  _gd.moved = true;
+  let {s0, e0, mode, limS, limE} = _gd;
+  let ns = s0, ne = e0;
+  if(mode === 'move'){
+    let sh = Math.max(limS - s0, Math.min(dd, limE - e0));
+    ns = s0 + sh; ne = e0 + sh;
+  }else if(mode === 'l'){
+    ns = Math.max(limS, Math.min(s0 + dd, e0));   // 最短1天
+  }else{
+    ne = Math.min(limE, Math.max(e0 + dd, s0));
+  }
+  _gd.ns = ns; _gd.ne = ne;
+  // 实时更新条样式
+  _gd.bar.classList.add('g-drag');
+  _gd.bar.style.left = (ns * _gd.dayW) + 'px';
+  _gd.bar.style.width = Math.max(_gd.dayW * 0.6, (ne - ns + 1) * _gd.dayW - 2) + 'px';
+  const tip = document.getElementById('gDragTip');
+  tip.style.display = 'block';
+  tip.style.left = (ev.clientX + 14) + 'px';
+  tip.style.top = (ev.clientY - 10) + 'px';
+  tip.textContent = gdDay(ns) + ' → ' + gdDay(ne) + '（' + (ne - ns + 1) + ' 天）';
+}
+function endGanttDrag(){
+  document.removeEventListener('mousemove', onGanttDrag);
+  document.removeEventListener('mouseup', endGanttDrag);
+  const g = _gd; _gd = null;
+  const tip = document.getElementById('gDragTip');
+  tip.style.display = 'none';
+  if(!g || !g.moved) return;
+  const r = requirements.find(x => x.id === g.reqId);
+  if(!r) return;
+  const dstr = i => fmt2(new Date(g.viewStart + (_gVis[i] - 1) * 86400000));
+  const newStart = dstr(g.ns), newEnd = dstr(g.ne);
+  r.devStart = newStart; r.devEnd = newEnd;
+  save(); renderAll();
+  toast('已调整：' + r.reqId + ' 研发时间 → ' + newStart + ' ~ ' + newEnd);
+  if(conflictSet.has(r.id)) toast('⚠ 调整后存在排期冲突，详见列表/甘特图标记');
+}
+
+/* ================= 成员统计 ================= */
+function renderMembers(){
+  const {first, last, days} = monthRange(0);
+  document.getElementById('memberMonthLbl').textContent =
+    `统计月份：${first.getFullYear()}-${String(first.getMonth()+1).padStart(2,'0')}（占用按工作日计，周末不计；标记的加班日计入）` + (uiState.includeArchivedStats ? ' · 含归档需求' : '');
+  const mStart = first.getTime(), mEnd = last.getTime() + 86400000;
+  const now = new Date().toISOString().slice(0,10);
+
+  document.getElementById('memberGrid').innerHTML = members.map(m => {
+    const reqs = statsPool().filter(r => effStatus(r) !== '已取消' && r.owner === m.id);
+    const cnt = s => reqs.filter(r => effStatus(r) === s).length;
+    // 当月占用工作日：周一~周五，周末仅当该需求标记了加班；去重
+    const busySet = new Set();
+    let assigned = 0;   // 未去重的累计工作日（含重叠）
+    let workload = 0;   // 承担工时 = Σ 各需求周期工作日
+    reqs.forEach(r => {
+      workload += (typeof duration(r) === 'number') ? duration(r) : 0;
+      if(!r.devStart) return;
+      let e = r.devEnd || r.testTime || now;
+      let s = Math.max(new Date(r.devStart).getTime(), mStart), ee = Math.min(new Date(e).getTime(), mEnd - 1);
+      const ot = new Set(r.overtime || []);
+      for(let t = s; t <= ee; t += 86400000){
+        const ds = fmt2(new Date(t));
+        if(isWeekendStr(ds) && !ot.has(ds)) continue;
+        busySet.add(ds); assigned++;
+      }
+    });
+    const overlap = Math.max(0, assigned - busySet.size);   // 重叠工作日（统计中已去重）
+    const monthWorkdays = workdaysBetween(fmt2(first), fmt2(last));
+    const pct = monthWorkdays ? Math.round(busySet.size / monthWorkdays * 100) : 0;
+    const pc = pct >= 80 ? 'var(--red)' : pct >= 50 ? 'var(--orange)' : 'var(--green)';
+    const initials = m.name.slice(0,1);
+    return `<div class="m-card">
+      <div class="m-head">
+        <div class="avatar" style="background:${mColor(m.id)}">${esc(initials)}</div>
+        <div><div class="m-name">${esc(m.name)}</div>
+        <div class="m-sub">在办 ${cnt('待开始')+cnt('进行中')+cnt('待提测')+cnt('已提测')} 项</div></div>
+      </div>
+      <div class="m-stats">
+        <span class="m-chip">待开始<b>${cnt('待开始')}</b></span>
+        <span class="m-chip">进行中<b>${cnt('进行中')}</b></span>
+        <span class="m-chip">待提测<b>${cnt('待提测')}</b></span>
+        <span class="m-chip">已提测<b>${cnt('已提测')}</b></span>
+        <span class="m-chip">已完成<b>${cnt('已完成')+cnt('已上线')}</b></span>
+        <span class="m-chip">承担工时<b>${workload} 天</b></span>
+      </div>
+      <div class="load-lbl"><span>当月占用（工作日）</span><span style="color:${pc};font-weight:600">${busySet.size} 天 / ${pct}%</span></div>
+      <div class="load-track"><div class="load-fill" style="width:${Math.min(100,pct)}%;background:${pc}"></div></div>
+      ${overlap > 0 ? `<div class="load-lbl" style="margin-top:4px"><span>⚠ 重叠工时（已去重）</span><span style="color:var(--red);font-weight:600">${overlap} 个工作日</span></div>` : ''}
+    </div>`;
+  }).join('') || '<div class="empty">暂无成员，请先在「成员管理」中添加</div>';
+}
+function fmt2(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+
+/* ================= 周末加班选择 ================= */
+let _overtimeSel = [];
+function toggleOvertime(){
+  const on = document.getElementById('fOvertime').value === '是';
+  document.getElementById('overtimeWrap').style.display = on ? '' : 'none';
+  if(on) renderOvertimePicker();
+}
+/* 仅列出研发开始~研发结束之间的周六/周日，点击切换选中 */
+function renderOvertimePicker(){
+  const box = document.getElementById('overtimeDays');
+  const ds = document.getElementById('fStart').value, de = document.getElementById('fDevEnd').value;
+  if(!ds || !de){ box.innerHTML = '<span style="color:var(--text3);font-size:12px">请先填写研发开始/结束时间</span>'; return; }
+  const picked = new Set(_overtimeSel);
+  let chips = '', n = 0;
+  const t0 = new Date(ds + 'T00:00:00').getTime(), t1 = new Date(de + 'T00:00:00').getTime();
+  for(let t = t0; t <= t1; t += 86400000){
+    const d = new Date(t);
+    if(d.getDay() !== 0 && d.getDay() !== 6) continue;
+    n++;
+    const dstr = fmt2(d);
+    chips += `<span class="ot-chip${picked.has(dstr) ? ' on' : ''}" data-d="${dstr}" onclick="toggleOtDay(this)">${dstr.slice(5)} ${d.getDay() === 6 ? '六' : '日'}</span>`;
+  }
+  box.innerHTML = n ? chips : '<span style="color:var(--text3);font-size:12px">该时间段内没有周末</span>';
+}
+function toggleOtDay(el){
+  const d = el.dataset.d;
+  const i = _overtimeSel.indexOf(d);
+  if(i >= 0){ _overtimeSel.splice(i, 1); el.classList.remove('on'); }
+  else { _overtimeSel.push(d); el.classList.add('on'); }
+}
+
+/* ================= 前置需求依赖 ================= */
+/* 若把 depIds 设为 selfId 的前置，是否会形成循环（沿 deps 正向可达 selfId） */
+function wouldCycle(selfId, depIds){
+  const reach = (id, seen) => {
+    if(id === selfId) return true;
+    if(seen.has(id)) return false;
+    seen.add(id);
+    const r = requirements.find(x => x.id === id);
+    return !!r && (r.deps || []).some(d => reach(d, seen));
+  };
+  return depIds.some(d => reach(d, new Set()));
+}
+function depLabel(r){
+  return (r.deps || []).map(id => { const d = requirements.find(x => x.id === id); return d ? d.reqId : '?'; }).join('、');
+}
+
+/* ================= 需求编辑 ================= */
+function openReqModal(id){
+  editingId = id || null;
+  const sel = document.getElementById('fOwner');
+  sel.innerHTML = members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+  // 前置需求候选：排除自身，按需求号排序
+  const depSel = document.getElementById('fDeps');
+  depSel.innerHTML = requirements.filter(x => x.id !== id).sort((a,b) => a.reqId.localeCompare(b.reqId))
+    .map(x => `<option value="${x.id}">${esc(x.reqId)} ${esc(x.name.slice(0,24))}</option>`).join('');
+  document.getElementById('reqModalTitle').textContent = id ? '编辑需求' : '新增需求';
+  if(id){
+    const r = requirements.find(x => x.id === id);
+    fId.value = r.reqId; fName.value = r.name; fOwner.value = r.owner;
+    fPriority.value = r.priority; fStatus.value = r.auto === false ? r.status : '__auto';
+    fSubmit.value = r.submitTime || ''; fStart.value = r.devStart || ''; fDevEnd.value = r.devEnd || '';
+    fTest.value = r.testTime || ''; fAccept.value = r.acceptTime || ''; fNote.value = r.note || '';
+    _overtimeSel = (r.overtime || []).slice();
+    fOvertime.value = _overtimeSel.length ? '是' : '否';
+    document.getElementById('overtimeWrap').style.display = _overtimeSel.length ? '' : 'none';
+    renderOvertimePicker();
+    Array.from(depSel.options).forEach(o => { o.selected = (r.deps || []).includes(o.value); });
+  }else{
+    ['fId','fName','fSubmit','fTest','fDevEnd','fAccept','fNote'].forEach(i => document.getElementById(i).value = '');
+    Array.from(depSel.options).forEach(o => { o.selected = false; });
+    fStart.value = new Date().toISOString().slice(0,10);
+    fDevEnd.value = new Date(Date.now() + 7*86400000).toISOString().slice(0,10);
+    fPriority.value = 'P1'; fStatus.value = '__auto'; fOvertime.value = '否';
+    _overtimeSel = [];
+    document.getElementById('overtimeWrap').style.display = 'none';
+  }
+  refreshNotifySwitch();
+  if(id){ // 编辑模式不通知
+    const w = document.getElementById('fNotifyWrap'); if(w) w.style.display = 'none';
+  }
+  document.getElementById('reqModalMask').classList.add('show');
+  setTimeout(() => document.getElementById(id ? 'fName' : 'fId').focus(), 50);
+}
+function saveReq(){
+  const reqId = fId.value.trim() || NO_REQID, name = fName.value.trim(), devStart = fStart.value, devEnd = fDevEnd.value;
+  if(!name || !devStart || !devEnd){ toast('请填写需求名、研发开始/结束时间（需求号留空默认为 -1）'); return; }
+  // 加班日期安全校验：仅保留研发区间内、且为周末的日期
+  let overtime = [];
+  if(fOvertime.value === '是'){
+    overtime = (_overtimeSel || []).filter(d =>
+      d >= devStart && d <= devEnd && isWeekendStr(d)).sort();
+  }
+  // 状态：选「自动」则按时间推算（存推导结果），选具体状态则固定为手动
+  let auto = true, status = '';
+  if(fStatus.value === '__auto'){
+    status = deriveStatus({devStart, devEnd, testTime:fTest.value, acceptTime:fAccept.value}) || '待开始';
+  }else{
+    auto = false; status = fStatus.value;
+  }
+  // 前置需求：收集选择、排除自身、防循环
+  const depSelEl = document.getElementById('fDeps');
+  const deps = Array.from(depSelEl.selectedOptions || []).map(o => o.value).filter(v => v !== editingId);
+  if(wouldCycle(editingId || '__new__', deps)){ toast('前置需求会形成循环依赖，请检查'); return; }
+  const data = {reqId, name, owner:fOwner.value, priority:fPriority.value, status, auto, deps,
+    submitTime:fSubmit.value, devStart, devEnd, testTime:fTest.value, acceptTime:fAccept.value,
+    overtime, note:fNote.value.trim()};
+  let createdReq = null;
+  if(editingId){
+    Object.assign(requirements.find(x => x.id === editingId), data);
+    toast('已保存修改');
+  }else{
+    createdReq = Object.assign({id:uid()}, data);
+    requirements.push(createdReq);
+    toast('已新增需求');
+  }
+  const fNotifyEl = document.getElementById('fNotify');
+  const doNotify = !editingId && fNotifyEl && fNotifyEl.checked;
+  save(); closeModal('reqModalMask'); renderAll();
+  showConflictModal(requirements.find(x => x.id === editingId) || requirements.at(-1));
+  if(doNotify) notifyCreatedRequirements([createdReq]);
+}
+function delReq(id){
+  const r = requirements.find(x => x.id === id);
+  if(!confirm(`确认删除需求「${r.reqId} ${r.name}」？此操作不可恢复。`)) return;
+  requirements = requirements.filter(x => x.id !== id);
+  // 清理其他需求对它的前置引用
+  requirements.forEach(x => { if(x.deps && x.deps.length) x.deps = x.deps.filter(d => d !== id); });
+  save(); renderAll(); toast('已删除');
+}
+
+/* ================= AI 建任务 ================= */
+const LS_AI = 'rpm_ai_conf';
+const LS_AIPROMPT = 'rpm_ai_prompt';
+const LS_AIDRAFT = 'rpm_ai_draft';
+const NO_REQID = '-1';
+let aiParsed = [];
+/* 需求号缺失统一用 -1；-1 不参与任何重复校验 */
+function isPlaceholderReqId(id){ return String(id || '').trim() === NO_REQID; }
+function reqIdExists(id, exceptId){
+  const v = String(id || '').trim();
+  if(!v || isPlaceholderReqId(v)) return false;
+  return requirements.some(r => r.id !== exceptId && r.reqId === v);
+}
+/* 需求描述与提示词即时存本机，解析失败/部分创建后重开不丢 */
+function aiSaveDraft(){
+  try{ localStorage.setItem(LS_AIDRAFT, JSON.stringify({text: aiText.value, prompt: aiPrompt.value})); }catch(e){}
+}
+function aiLoadDraft(){
+  try{ return JSON.parse(localStorage.getItem(LS_AIDRAFT) || '{}') || {}; }catch(e){ return {}; }
+}
+function aiClearDraftText(){
+  try{ const d = aiLoadDraft(); d.text = ''; localStorage.setItem(LS_AIDRAFT, JSON.stringify(d)); }catch(e){}
+}
+/* 内置默认提示词；{today} 为当天日期占位符，发送时替换 */
+const AI_PROMPT_DEFAULT = '你是项目管理助手。把用户输入的需求描述解析为 JSON 数组（每个需求一个对象）。'
+  + '字段：reqId(字符串，用户没给需求号时填 -1)、name(字符串)、owner(负责人姓名，必须严格匹配给定成员名单中的某一个，匹配不到填null)、'
+  + 'priority(P0/P1/P2/P3，默认P1)、status(限：待开始/进行中/待提测/已提测/已完成/已上线/已取消，默认留空表示由时间自动推算)、'
+  + 'submitTime、devStart、devEnd、testTime、acceptTime(日期均为YYYY-MM-DD，相对日期按今天{today}计算)、'
+  + 'overtime(研发区间内需要周末加班的日期数组，没有则为空数组)、remark(描述中的其他信息放这里)。'
+  + '只输出JSON数组本身，不要输出任何解释、markdown代码块或其他文字。';
+
+function aiGetPrompt(){
+  try{ return localStorage.getItem(LS_AIPROMPT) || AI_PROMPT_DEFAULT; }catch(e){ return AI_PROMPT_DEFAULT; }
+}
+function aiSavePrompt(){
+  const v = aiPrompt.value.trim();
+  if(!v){ toast('提示词不能为空，可点「恢复默认」'); return; }
+  localStorage.setItem(LS_AIPROMPT, v);
+  toast('提示词已保存');
+}
+function aiResetPrompt(){
+  aiPrompt.value = AI_PROMPT_DEFAULT;
+  localStorage.removeItem(LS_AIPROMPT);
+  try{ const d = aiLoadDraft(); delete d.prompt; localStorage.setItem(LS_AIDRAFT, JSON.stringify(d)); }catch(e){}
+  toast('已恢复默认提示词');
+}
+
+function openAiModal(){
+  let conf = {};
+  try{ conf = JSON.parse(localStorage.getItem(LS_AI)) || {}; }catch(e){}
+  aiEndpoint.value = conf.endpoint || '';
+  aiKey.value = conf.key || '';
+  aiModel.value = conf.model || '';
+  aiUseProxy.checked = !!conf.useProxy;
+  aiProxy.value = conf.proxy || 'http://127.0.0.1:8399/';
+  document.getElementById('aiProxyWrap').style.display = aiUseProxy.checked ? '' : 'none';
+  const draft = aiLoadDraft();
+  aiPrompt.value = draft.prompt || aiGetPrompt();
+  aiText.value = draft.text || '';
+  aiParsed = [];
+  aiPreview.innerHTML = '';
+  aiHint.textContent = (serverMode ? 'AI 由服务器统一配置，无需填 Key。' : '')
+    + (members.length ? '可选负责人：' + members.map(m => m.name).join('、') : '⚠ 尚无成员，解析出的负责人将无法匹配')
+    + '。需求描述和提示词会自动保存在本机';
+  const btn = document.getElementById('aiCreateBtn');
+  btn.disabled = true; btn.style.opacity = .5;
+  refreshNotifySwitch();
+  document.getElementById('aiModalMask').classList.add('show');
+  setTimeout(() => (aiEndpoint.value ? aiText : aiEndpoint).focus(), 50);
+}
+function aiSaveConf(){
+  localStorage.setItem(LS_AI, JSON.stringify({
+    endpoint: aiEndpoint.value.trim(), key: aiKey.value.trim(), model: aiModel.value.trim(),
+    useProxy: !!aiUseProxy.checked, proxy: aiProxy.value.trim()
+  }));
+}
+/* 字段清洗：日期校验、研发区间倒挂纠正、加班仅保留区间内周末、负责人按姓名精确匹配成员 */
+function aiNormalize(raw){
+  const dateOk = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T00:00:00'));
+  const PRIOS = ['P0','P1','P2','P3'], STATS = ['待开始','进行中','待提测','已提测','已完成','已上线','已取消'];
+  return (Array.isArray(raw) ? raw : [raw]).filter(x => x && typeof x === 'object').map(x => {
+    const ownerTxt = String(x.owner || '').trim();
+    const ownerM = members.find(m => m.name === ownerTxt);
+    let devStart = dateOk(x.devStart) ? x.devStart : null;
+    let devEnd = dateOk(x.devEnd) ? x.devEnd : null;
+    if(devStart && devEnd && devEnd < devStart){ const t = devStart; devStart = devEnd; devEnd = t; }
+    let overtime = [];
+    if(Array.isArray(x.overtime) && devStart && devEnd){
+      overtime = x.overtime.filter(d => dateOk(d) && d >= devStart && d <= devEnd && isWeekendStr(d)).sort();
+    }
+    // AI 显式给出状态 → 视为手动固定；没给 → 交给时间自动推算
+    const manualStatus = STATS.includes(x.status);
+    let reqId = String(x.reqId || '').trim();
+    if(!reqId || reqId.toLowerCase() === 'null' || reqId.toLowerCase() === 'undefined') reqId = NO_REQID;
+    return {
+      reqId,
+      name: String(x.name || '').trim(),
+      ownerId: ownerM ? ownerM.id : '',
+      ownerTxt,
+      priority: PRIOS.includes(x.priority) ? x.priority : 'P1',
+      status: manualStatus ? x.status : '待开始',
+      auto: !manualStatus,
+      submitTime: dateOk(x.submitTime) ? x.submitTime : '',
+      devStart, devEnd,
+      testTime: dateOk(x.testTime) ? x.testTime : '',
+      acceptTime: dateOk(x.acceptTime) ? x.acceptTime : '',
+      overtime,
+      note: String(x.remark != null ? x.remark : (x.note || '')).trim()
+    };
+  }).filter(x => x.reqId || x.name);
+}
+async function aiGenerate(){
+  aiSaveDraft();
+  const endpoint = aiEndpoint.value.trim(), key = aiKey.value.trim(),
+        model = aiModel.value.trim(), text = aiText.value.trim();
+  const useServerAI = serverMode && !aiUseProxy.checked;   // 服务器统一转发 AI，客户端无需 Key
+  if(!useServerAI && (!endpoint || !key || !model)){ toast('请先填写 API 地址、API Key 和模型'); return; }
+  if(!text){ toast('请先粘贴需求描述'); return; }
+  if(!members.length){ toast('请先在「成员管理」添加成员，否则负责人无法匹配'); return; }
+  aiSaveConf();
+  const btn = document.getElementById('aiGenBtn');
+  btn.disabled = true; btn.textContent = '解析中…';
+  aiHint.textContent = '正在调用 AI 接口…';
+  const today = fmt2(new Date());
+  const sys = (aiPrompt.value.trim() || AI_PROMPT_DEFAULT).split('{today}').join(today);
+  const user = '可选成员：' + members.map(m => m.name).join('、') + '。\n需求描述：\n' + text;
+  // 跨域被浏览器拦截时，可勾选"通过本地代理转发"：请求发给本机代理，真实地址放 X-Target-URL 头
+  const useProxy = !!aiUseProxy.checked;
+  const target = endpoint;
+  const url = useProxy ? (aiProxy.value.trim() || 'http://127.0.0.1:8399/') : target;
+  const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
+  if(useProxy) headers['X-Target-URL'] = target;
+  try{
+    let content;
+    if(useServerAI){
+      // 服务器统一转发：Key/endpoint/model 都在服务端 ai_config.json
+      const resp = await fetch('/api/ai', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [{role:'system', content:sys},{role:'user', content:user}] })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if(!resp.ok) throw new Error((data.error && (data.error.message || data.error)) || ('HTTP ' + resp.status));
+      content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    }else{
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model, messages: [{role:'system', content:sys},{role:'user', content:user}], temperature: 0 })
+      });
+      if(!resp.ok) throw new Error('HTTP ' + resp.status + '：' + (await resp.text()).slice(0, 200));
+      const data = await resp.json();
+      content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    }
+    if(!content) throw new Error('接口未返回 choices');
+    const s = content.indexOf('['), e = content.lastIndexOf(']');
+    if(s < 0 || e <= s) throw new Error('AI 返回中未找到 JSON 数组：' + String(content).slice(0, 200));
+    aiParsed = aiNormalize(JSON.parse(content.slice(s, e + 1)));
+    if(!aiParsed.length){
+      aiHint.textContent = '未解析出有效需求，请补充需求号/需求名后重试';
+      aiPreview.innerHTML = '';
+    }else{
+      aiRenderPreview();
+    }
+  }catch(err){
+    aiParsed = [];
+    aiPreview.innerHTML = '';
+    const isNetworkError = err instanceof TypeError;
+    aiHint.innerHTML = isNetworkError
+      ? '无法连接（浏览器拦截了跨域请求/代理未启动）。方案：① 勾选「通过本地代理转发」并运行本目录下的 ai_proxy.py；② 或给浏览器安装 Allow CORS 扩展后重试。'
+      : '调用失败：' + err.message;
+  }
+  btn.disabled = false; btn.textContent = '⚡ AI 解析';
+}
+function aiRowProblems(x, seen){
+  const p = [];
+  const id = String(x.reqId || '').trim();
+  if(!id) p.push('缺需求号');
+  else if(!isPlaceholderReqId(id) && (reqIdExists(id) || (seen && seen.has(id)))) p.push('需求号已存在');
+  if(!String(x.name || '').trim()) p.push('缺需求名');
+  if(!x.devStart || !x.devEnd) p.push('缺研发时间');
+  if(x.devStart && x.devEnd && x.devEnd < x.devStart) p.push('研发结束早于开始');
+  return p;
+}
+function aiRenderPreview(){
+  const cs = 'width:100%;min-width:82px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:3px 5px;font-size:12px';
+  const input = (i, f, v, type) => `<input ${type ? 'type="' + type + '"' : ''} data-ai-idx="${i}" data-ai-field="${f}" value="${esc(v == null ? '' : v)}" style="${cs}">`;
+  const select = (i, f, opts, cur) => `<select data-ai-idx="${i}" data-ai-field="${f}" style="${cs}">${opts.map(o => `<option value="${esc(o.v)}"${o.v === cur ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select>`;
+  const prios = ['P0','P1','P2','P3'].map(v => ({v, t:v}));
+  const statList = (typeof STATUSES !== 'undefined' ? STATUSES : ['待开始','进行中','待提测','已提测','已完成','已上线','已取消']);
+  const stats = [{v:'__auto',t:'自动(按时间)'}].concat(statList.map(v => ({v, t:v})));
+  const owners = [{v:'',t:'未分配'}].concat(members.map(m => ({v:m.id, t:m.name})));
+  aiHint.textContent = '解析出 ' + aiParsed.length + ' 条，可直接在表格里修改；确认创建时逐条校验，未通过的条目会保留，需求描述和提示词不会丢失';
+  aiPreview.innerHTML = `<div class="table-wrap" style="max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px">
+    <table><thead><tr><th>需求号</th><th>需求名</th><th>负责人</th><th>优先级</th><th>状态</th><th>研发区间</th><th>提测</th><th>验收</th><th>加班</th><th>备注/告警</th></tr></thead>
+    <tbody>${aiParsed.map((x, i) => {
+      const problems = aiRowProblems(x);
+      return `<tr>
+        <td style="min-width:100px">${input(i,'reqId',x.reqId)}</td>
+        <td style="min-width:150px">${input(i,'name',x.name)}</td>
+        <td>${select(i,'ownerId',owners,x.ownerId)}</td>
+        <td>${select(i,'priority',prios,x.priority)}</td>
+        <td>${select(i,'status',stats,x.auto ? '__auto' : x.status)}</td>
+        <td style="white-space:nowrap">${input(i,'devStart',x.devStart,'date')}${input(i,'devEnd',x.devEnd,'date')}</td>
+        <td>${input(i,'testTime',x.testTime,'date')}</td>
+        <td>${input(i,'acceptTime',x.acceptTime,'date')}</td>
+        <td style="min-width:100px">${input(i,'overtime',x.overtime.join(','))}</td>
+        <td style="min-width:160px">${input(i,'note',x.note)}${problems.length
+          ? `<br><span style="color:var(--red);font-size:11px">⚠ ${problems.join('；')}</span>`
+          : '<br><span style="color:var(--green);font-size:11px">✓ 可创建</span>'}</td>
+      </tr>`;
+    }).join('')}</tbody></table></div>`;
+  aiPreview.onchange = e => {
+    const el = e.target;
+    if(!el || !el.getAttribute) return;
+    const idx = el.getAttribute('data-ai-idx');
+    if(idx === null) return;
+    const x = aiParsed[Number(idx)]; if(!x) return;
+    const f = el.getAttribute('data-ai-field'), val = el.value;
+    if(f === 'ownerId'){
+      x.ownerId = val;
+      const m = members.find(u => u.id === val);
+      x.ownerTxt = m ? m.name : '';
+    }else if(f === 'status'){
+      if(val === '__auto'){ x.auto = true; x.status = '待开始'; }
+      else { x.auto = false; x.status = val; }
+    }else if(f === 'overtime'){
+      x.overtime = String(val || '').split(/[,，\s]+/).map(s => s.trim())
+        .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s))
+        .filter(d => x.devStart && x.devEnd && d >= x.devStart && d <= x.devEnd && isWeekendStr(d));
+    }else{
+      x[f] = val;
+    }
+    aiSaveDraft();
+    const wrap = aiPreview.querySelector('.table-wrap'), st = wrap ? wrap.scrollTop : 0;
+    aiRenderPreview();
+    const wrap2 = aiPreview.querySelector('.table-wrap');
+    if(wrap2) wrap2.scrollTop = st;
+  };
+  const btn = document.getElementById('aiCreateBtn');
+  btn.disabled = false; btn.style.opacity = 1;
+}
+function aiConfirmCreate(){
+  if(!aiParsed.length) return;
+  aiSaveDraft();
+  const createdIds = [], createdReqs = [], remain = [], seen = new Set();
+  let created = 0;
+  aiParsed.forEach(x => {
+    const problems = aiRowProblems(x, seen);
+    if(problems.length){ x.__problems = problems; remain.push(x); return; }
+    const req = { id: uid(), reqId: x.reqId, name: x.name, owner: x.ownerId,
+      priority: x.priority, status: x.status, auto: x.auto, submitTime: x.submitTime,
+      devStart: x.devStart, devEnd: x.devEnd, testTime: x.testTime, acceptTime: x.acceptTime,
+      overtime: x.overtime, note: x.note };
+    requirements.push(req);
+    createdIds.push(req.id);
+    createdReqs.push(req);
+    if(!isPlaceholderReqId(x.reqId)) seen.add(x.reqId);
+    created++;
+  });
+  const aiNotifyEl = document.getElementById('aiNotify');
+  const doNotify = aiNotifyEl && aiNotifyEl.checked;
+  aiParsed = remain;
+  save(); renderAll();
+  if(aiParsed.length){
+    aiHint.innerHTML = '已创建 ' + created + ' 条；<span style="color:var(--red)">还有 ' + aiParsed.length + ' 条未创建</span>（红字为原因），可直接在表格里修改后再点「确认创建」。输入内容已保留。';
+    aiRenderPreview();
+  }else{
+    aiClearDraftText();
+    closeModal('aiModalMask');
+    toast('已创建 ' + created + ' 条需求');
+  }
+  if(createdIds.some(id => conflictSet.has(id))) toast('⚠ 新建需求中存在排期冲突，详见列表/甘特图标记');
+  if(doNotify && createdReqs.length) notifyCreatedRequirements(createdReqs);
+}
+
+/* ================= 成员管理 ================= */
+function openMemberModal(){ renderMemberList(); document.getElementById('memberModalMask').classList.add('show'); }
+function renderMemberList(){
+  document.getElementById('memberList').innerHTML = members.map(m => {
+    const cnt = requirements.filter(r => r.owner === m.id).length;
+    return `<div class="member-list-item" style="gap:8px">
+      <span style="white-space:nowrap"><span style="color:${mColor(m.id)}">●</span> ${esc(m.name)} <span style="color:var(--text3);font-size:12px">（${cnt} 项）</span></span>
+      <input value="${esc(m.dtId || '')}" placeholder="钉钉号" title="手机号或 userId，留空则不 @" style="flex:1;min-width:90px;font-size:12px" onchange="updateMemberDt('${m.id}', this.value)">
+      <button class="btn btn-sm btn-danger" onclick="delMember('${m.id}')">删除</button>
+    </div>`;
+  }).join('') || '<div class="empty">暂无成员</div>';
+}
+function updateMemberDt(id, value){
+  const m = members.find(x => x.id === id);
+  if(!m) return;
+  const v = cleanDingId(value);
+  if(v) m.dtId = v; else delete m.dtId;
+  save(); renderMemberList(); toast('钉钉号已更新：' + (v || '（已清空）'));
+}
+function addMember(){
+  const inp = document.getElementById('newMemberName');
+  const dtInp = document.getElementById('newMemberDt');
+  const name = inp.value.trim(), dtId = cleanDingId(dtInp ? dtInp.value : '');
+  if(!name){ toast('请输入成员姓名'); return; }
+  if(members.some(m => m.name === name)){ toast('成员已存在'); return; }
+  const m = {id:uid(), name};
+  if(dtId) m.dtId = dtId;
+  members.push(m);
+  save(); inp.value = ''; if(dtInp) dtInp.value = ''; renderMemberList(); renderAll(); toast('已添加成员 ' + name);
+}
+function delMember(id){
+  const m = members.find(x => x.id === id);
+  const cnt = requirements.filter(r => r.owner === id).length;
+  const warn = cnt ? `成员「${m.name}」名下还有 ${cnt} 项需求，删除后这些需求将变为「未分配」。` : '';
+  if(!confirm(`确认删除成员「${m.name}」？${warn}`)) return;
+  members = members.filter(x => x.id !== id);
+  save(); renderMemberList(); renderAll(); toast('已删除成员');
+}
+
+/* ================= 钉钉机器人与定时推送 ================= */
+function dingGuard(){
+  if(location.protocol === 'file:'){ toast('钉钉功能需通过服务器地址访问（本地文件模式不可用）'); return false; }
+  return true;
+}
+async function dingApi(path, body){
+  if(!dingGuard()) throw new Error('本地文件模式，请通过服务器地址访问');
+  const opt = body === undefined ? {method:'GET'}
+    : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)};
+  const resp = await fetch(path, opt);
+  let data = {};
+  try{ data = await resp.json(); }catch(e){}
+  if(!resp.ok) throw new Error(data.error || ('HTTP ' + resp.status));
+  return data;
+}
+function dingCollect(){
+  return {webhook: dingWebhook.value.trim(), secret: dingSecret.value.trim(),
+          keyword: dingKeyword.value.trim(), enabled: dingEnabled.checked};
+}
+function reportCfgCollect(){
+  return {
+    schedule: {enabled: dingSchedEnabled.checked, weekday: Number(dingWeekday.value), time: dingTime.value || '09:00'},
+    report: {range: rpRange.value, start: rpStart.value, end: rpEnd.value,
+             includeArchived: rpArchived.checked, includeCancelled: rpCancelled.checked}
+  };
+}
+function applyReportCfg(c){
+  const s = c.schedule || {}, r = c.report || {};
+  dingSchedEnabled.checked = !!s.enabled;
+  dingWeekday.value = String(s.weekday === undefined ? 0 : s.weekday);
+  dingTime.value = s.time || '09:00';
+  // 兼容旧配置：旧 weekOnly=true → 本周；false 且有日期 → 自定义
+  let range = r.range;
+  if(!['week', '2week', 'custom'].includes(range)){
+    range = (r.weekOnly === false && r.start && r.end) ? 'custom' : 'week';
+  }
+  rpRange.value = range;
+  const mon = mondayOf(new Date());
+  rpStart.value = r.start || fmt2(mon);
+  rpEnd.value = r.end || fmt2(new Date(mon.getTime() + 6 * 86400000));
+  rpArchived.checked = !!r.includeArchived;
+  rpCancelled.checked = !!r.includeCancelled;
+  dingLastSent.value = c.lastSent || '';
+  onReportRangeChange(false);
+}
+async function loadReportConfig(){
+  if(location.protocol === 'file:') return;
+  try{ applyReportCfg(await dingApi('/api/dingtalk/config')); }catch(e){}
+}
+async function openDingModal(){
+  document.getElementById('dingModalMask').classList.add('show');
+  try{
+    const c = await dingApi('/api/dingtalk/config');
+    dingWebhook.value = c.webhook || '';
+    dingSecret.value = c.secret || '';
+    dingKeyword.value = c.keyword || '';
+    dingEnabled.checked = !!c.enabled;
+  }catch(e){ toast('读取钉钉配置失败：' + e.message); }
+}
+async function dingSaveConfig(){
+  try{
+    await dingApi('/api/dingtalk/config', dingCollect());
+    toast('钉钉连接配置已保存到服务器');
+  }catch(e){ toast('保存失败：' + e.message); }
+}
+async function dingTest(){
+  try{
+    await dingApi('/api/dingtalk/config', dingCollect());
+    await dingApi('/api/dingtalk/test', {});
+    toast('测试消息已发送到钉钉群');
+  }catch(e){ toast('测试失败：' + e.message); }
+}
+async function saveReportConfig(silent){
+  try{
+    await dingApi('/api/dingtalk/config', reportCfgCollect());
+    if(!silent) toast('定时推送设置已保存');
+  }catch(e){ if(!silent) toast('保存失败：' + e.message); }
+}
+async function pushReportToDing(){
+  if(!rpText.value.trim()) generateReport();
+  if(!rpText.value.trim()){ toast('暂无可推送内容'); return; }
+  try{
+    await dingApi('/api/dingtalk/send', {text: rpText.value});
+    toast('已推送到钉钉群');
+  }catch(e){ toast('推送失败：' + e.message); }
+}
+
+/* ================= 创建需求后通知负责人（钉钉群 @） ================= */
+function isMobileId(s){ return /^1\d{10}$/.test(String(s || '')); }
+/* 清洗钉钉号：去掉复制时带入的 / @ 反斜杠、空格、@all 等符号，还原纯手机号/userId */
+function cleanDingId(s){
+  return String(s == null ? '' : s)
+    .replace(/\\/g, '')                       // 反斜杠
+    .replace(/^\s*@+/, '')                    // 开头的 @
+    .replace(/^\/+|\/+$/g, '')               // 首尾的正斜杠
+    .replace(/^@+/, '')                       // 去完斜杠后可能又露出 @
+    .replace(/\s+/g, '')                      // 所有空白
+    .replace(/^(at|all)$/i, '');              // 误填的 at/@all
+}
+/* 研发工作日数（复用 workdaysBetween 口径），无研发时间返回 0 */
+function estWorkdays(r){
+  if(!r.devStart) return 0;
+  return workdaysBetween(r.devStart, r.devEnd || r.testTime || r.devStart, r.overtime || []);
+}
+/* reqs：新建的需求对象数组；内容含 需求号 / 任务名 / 负责人 / 预计耗时，@ 由服务端按 atMobiles/atUserIds 补齐 */
+async function notifyCreatedRequirements(reqs){
+  const list = (reqs || []).filter(Boolean);
+  if(!list.length) return;
+  if(!serverMode || location.protocol === 'file:'){
+    toast('⚠ 钉钉通知需通过服务器地址访问，需求已创建但未推送'); return;
+  }
+  const lines = list.map(r => {
+    const m = members.find(x => x.id === r.owner);
+    const ownerName = m ? m.name : '未分配';
+    const wd = estWorkdays(r);
+    const dur = r.devStart ? (r.devStart + (r.devEnd ? ' ~ ' + r.devEnd : '') + '（' + (wd > 0 ? wd + ' 个工作日' : '0 个工作日') + '）') : '待补充研发时间';
+    return '新建任务\n需求号：' + (r.reqId || '-1')
+      + '\n任务名：' + (r.name || '')
+      + '\n负责人：' + ownerName
+      + '\n预计耗时：' + dur;
+  });
+  const text = lines.join('\n\n');
+  const mobiles = new Set(), userids = new Set(), missed = [];
+  list.forEach(r => {
+    const m = members.find(x => x.id === r.owner);
+    const dt = cleanDingId(m && m.dtId);
+    if(!dt){ if(m) missed.push(m.name); return; }
+    if(isMobileId(dt)) mobiles.add(dt); else userids.add(dt);
+  });
+  try{
+    await dingApi('/api/dingtalk/notify', {text, atMobiles:[...mobiles], atUserIds:[...userids]});
+    toast('已通知负责人' + (missed.length ? '（' + missed.join('、') + ' 未填钉钉号，未 @）' : ''));
+  }catch(e){ toast('⚠ 需求已创建，但钉钉通知失败：' + e.message); }
+}
+/* 本地文件模式隐藏通知开关（服务器模式才显示） */
+function refreshNotifySwitch(){
+  const show = serverMode && location.protocol !== 'file:';
+  const a = document.getElementById('fNotifyWrap'), b = document.getElementById('aiNotifyWrap');
+  if(a) a.style.display = show ? '' : 'none';
+  if(b) b.style.display = show ? '' : 'none';
+  if(!show){
+    const f = document.getElementById('fNotify'), ai = document.getElementById('aiNotify');
+    if(f) f.checked = false; if(ai) ai.checked = false;
+  }
+}
+
+/* ================= 周报输出 ================= */
+function syncReportRangeDates(){
+  const custom = rpRange.value === 'custom';
+  rpStart.readOnly = !custom;
+  rpEnd.readOnly = !custom;
+  rpStart.style.opacity = custom ? '' : '0.7';
+  rpEnd.style.opacity = custom ? '' : '0.7';
+  if(custom) return;
+  const mon = mondayOf(new Date());
+  const days = rpRange.value === '2week' ? 14 : 7;
+  rpStart.value = fmt2(mon);
+  rpEnd.value = fmt2(new Date(mon.getTime() + (days - 1) * 86400000));
+}
+function onReportRangeChange(generate = true){
+  syncReportRangeDates();
+  if(generate) generateReport();
+}
+function onReportDateChange(){
+  rpRange.value = 'custom';
+  syncReportRangeDates();
+  generateReport();
+}
+function onReportFilterChange(kind){
+  if(kind === 'range') onReportRangeChange();
+  else if(kind === 'date') onReportDateChange();
+  else generateReport();
+  saveReportConfig(true);
+}
+async function openReportModal(){
+  document.getElementById('reportModalMask').classList.add('show');
+  try{ await loadReportConfig(); }catch(e){}
+  onReportRangeChange();
+}
+function reportRows(){
+  const s = rpStart.value, e = rpEnd.value;
+  if(!s || !e || s > e) return {err:'日期区间无效：开始日期不能晚于结束日期'};
+  const vs = new Date(s + 'T00:00:00').getTime();
+  const ve = new Date(e + 'T00:00:00').getTime() + 86400000 - 1;
+  const rows = requirements.filter(r => {
+    if(r.archived && !rpArchived.checked) return false;
+    if(effStatus(r) === '已取消' && !rpCancelled.checked) return false;
+    return inViewRange(r, vs, ve);
+  });
+  rows.sort((a, b) => {
+    const ia = members.findIndex(m => m.id === a.owner), ib = members.findIndex(m => m.id === b.owner);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || (a.reqId || '').localeCompare(b.reqId || '');
+  });
+  return {rows, s, e};
+}
+function buildReportMarkdown(rows){
+  if(!rows.length) return '（该时间段暂无需求）';
+  const groups = new Map();
+  rows.forEach(r => {
+    const owner = mName(r.owner) || '未分配';
+    if(!groups.has(owner)) groups.set(owner, []);
+    groups.get(owner).push(r);
+  });
+  const out = [];
+  for(const [owner, list] of groups){
+    out.push(owner + '：');
+    list.forEach((r, i) => out.push((i + 1) + '.' + (r.reqId || '—') + ' ' + (r.name || '') + ' ' + effStatus(r)));
+    out.push('');
+  }
+  return out.join('\n').trimEnd();
+}
+function generateReport(){
+  const {rows, err} = reportRows();
+  if(err){ rpText.value = err; rpCount.textContent = ''; return 0; }
+  rpText.value = buildReportMarkdown(rows);
+  rpCount.textContent = '共 ' + rows.length + ' 条';
+  return rows.length;
+}
+async function copyReport(){
+  const txt = rpText.value;
+  if(!txt){ toast('暂无可复制内容'); return; }
+  try{
+    if(!navigator.clipboard || !window.isSecureContext) throw new Error('fallback');
+    await navigator.clipboard.writeText(txt);
+    toast('已复制到剪贴板');
+  }catch(e){
+    rpText.focus(); rpText.select();
+    let ok = false;
+    try{ ok = document.execCommand('copy'); }catch(_){}
+    toast(ok ? '已复制到剪贴板' : '复制失败，请手动 Ctrl+C 复制');
+  }
+}
+function downloadReport(){
+  const txt = rpText.value;
+  if(!txt){ toast('暂无可下载内容'); return; }
+  const {s, e} = reportRows();
+  const blob = new Blob(['\ufeff' + txt], {type:'text/markdown;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '周报_' + (s || '') + '_' + (e || '') + '.md';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('已下载 Markdown');
+}
+
+/* ================= 导入导出 ================= */
+function exportData(){
+  const data = JSON.stringify({members, requirements}, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '需求进度数据_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('已导出 JSON');
+}
+function importData(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!Array.isArray(data.members) || !Array.isArray(data.requirements)) throw new Error('格式不正确');
+      // 合并导入：成员按姓名去重，需求按需求号去重，不覆盖已有数据
+      let addM = 0, addR = 0, skipR = 0;
+      data.members.forEach(m => {
+        if(m && m.name && !members.some(x => x.name === m.name)){ members.push({id: uid(), name: m.name}); addM++; }
+      });
+      data.requirements.forEach(r => {
+        if(!r) return;
+        const reqId = String(r.reqId || '').trim() || NO_REQID;
+        if(reqIdExists(reqId)){ skipR++; return; }
+        requirements.push(Object.assign({owner: '', priority: 'P2', status: '待开始',
+          submitTime: '', devStart: '', devEnd: '', testTime: '', acceptTime: '', overtime: [], note: ''},
+          r, {id: uid(), reqId}));
+        addR++;
+      });
+      save(); renderAll();
+      toast(`导入完成：新增成员 ${addM} 人，新增需求 ${addR} 条，跳过重复 ${skipR} 条`);
+    }catch(e){ toast('导入失败：' + e.message); }
+    ev.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* ================= 通用 ================= */
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.modal-mask').forEach(m => m.addEventListener('click', e => { if(e.target === m) m.classList.remove('show'); }));
+document.addEventListener('keydown', e => { if(e.key === 'Escape') document.querySelectorAll('.modal-mask.show').forEach(m => m.classList.remove('show')); });
+
+function fillOwnerFilter(){
+  const valid = new Set(members.map(m => m.id));
+  [...MS_FILTERS.owner].forEach(id => { if(!valid.has(id)) MS_FILTERS.owner.delete(id); });
+  msRenderOptions('owner', members.map(m => ({v:m.id, t:m.name})));
+}
+function renderAll(){
+  msRenderOptions('status', STATUSES.map(s => ({v:s, t:s})));
+  fillOwnerFilter();
+  msUpdateButtons();
+  conflictSet = computeConflicts();
+  renderOverview(); renderList(); renderGantt(); renderMembers();
+}
+
+load();
+renderAll();
+initSharedData();
+</script>
+</body>
+</html>

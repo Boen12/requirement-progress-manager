@@ -1,0 +1,62 @@
+{
+  "members": [
+    { "name": "张三" },
+    { "name": "李四" },
+    { "name": "王五" },
+    { "name": "赵六" }
+  ],
+  "requirements": [
+    {
+      "reqId": "REQ-2026-001",
+      "name": "客户管理系统登录页改版",
+      "owner": "",
+      "priority": "P1",
+      "status": "进行中",
+      "submitTime": "2026-12-01",
+      "devStart": "2026-12-02",
+      "devEnd": "2026-12-08",
+      "testTime": "2026-12-09",
+      "acceptTime": "",
+      "note": "示例数据：支持手机号验证码登录"
+    },
+    {
+      "reqId": "REQ-2026-002",
+      "name": "订单导出 Excel 功能",
+      "owner": "",
+      "priority": "P2",
+      "status": "待开始",
+      "submitTime": "2026-12-05",
+      "devStart": "2026-12-10",
+      "devEnd": "2026-12-12",
+      "testTime": "2026-12-15",
+      "acceptTime": "",
+      "note": "示例数据：导出字段可勾选"
+    },
+    {
+      "reqId": "REQ-2026-003",
+      "name": "移动端首页性能优化",
+      "owner": "",
+      "priority": "P2",
+      "status": "待提测",
+      "submitTime": "2026-11-28",
+      "devStart": "2026-11-29",
+      "devEnd": "2026-12-05",
+      "testTime": "2026-12-06",
+      "acceptTime": "",
+      "note": "示例数据：首屏加载时间目标 < 2s"
+    },
+    {
+      "reqId": "-1",
+      "name": "临时数据修复脚本",
+      "owner": "",
+      "priority": "P3",
+      "status": "已完成",
+      "submitTime": "2026-11-20",
+      "devStart": "2026-11-21",
+      "devEnd": "2026-11-21",
+      "testTime": "",
+      "acceptTime": "2026-11-22",
+      "note": "示例数据：无正式需求号的任务用 -1 表示"
+    }
+  ]
+}
